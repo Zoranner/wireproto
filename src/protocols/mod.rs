@@ -7,4 +7,5 @@
 //! 共享层（`sse` / `frame` / `body`）只在出现第二个消费方时才引入，
 //! 见 `docs/design/architecture.md`。
 
+pub mod chat_completions;
 pub mod openai_images;

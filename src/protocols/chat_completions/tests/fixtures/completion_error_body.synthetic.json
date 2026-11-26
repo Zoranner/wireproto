@@ -1,0 +1,12 @@
+{
+  "error": {
+    "message": "Rate limit reached for requests",
+    "type": "requests",
+    "param": "model",
+    "code": "rate_limit_exceeded",
+    "misalignment": {
+      "detailed_explanation": "Synthetic example of an unknown field",
+      "error_type": "other"
+    }
+  }
+}

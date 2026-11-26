@@ -1,0 +1,55 @@
+{
+  "id": "chatcmpl-1",
+  "object": "chat.completion",
+  "created": 1795737600,
+  "model": "gpt-5.4",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "The image shows a cat.",
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "arguments": "{\"q\":\"cat\"}"
+            }
+          }
+        ],
+        "annotations": [
+          {
+            "type": "url_citation",
+            "url_citation": {
+              "start_index": 0,
+              "end_index": 4,
+              "title": "Example",
+              "url": "https://example.invalid/ref"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls",
+      "logprobs": {
+        "content": []
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 30,
+    "completion_tokens": 12,
+    "total_tokens": 42,
+    "prompt_tokens_details": {
+      "cached_tokens": 10,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "accepted_prediction_tokens": 0
+    }
+  },
+  "service_tier": "default",
+  "system_fingerprint": "fp_1"
+}

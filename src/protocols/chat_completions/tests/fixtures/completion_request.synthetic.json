@@ -1,0 +1,113 @@
+{
+  "model": "gpt-5.4",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are terse."
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "What is in this image?"
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "https://example.invalid/cat.png",
+            "detail": "high"
+          }
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "lookup",
+            "arguments": "{\"q\":\"cat\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "{\"answer\":42}"
+    }
+  ],
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "temperature": 0.2,
+  "top_p": 0.9,
+  "n": 1,
+  "stop": [
+    "\n\n",
+    "END"
+  ],
+  "max_completion_tokens": 512,
+  "presence_penalty": 0.1,
+  "frequency_penalty": 0.2,
+  "logit_bias": {
+    "123": -5
+  },
+  "logprobs": true,
+  "top_logprobs": 3,
+  "seed": 7,
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "answer",
+      "strict": true,
+      "schema": {
+        "type": "object"
+      }
+    }
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup",
+        "description": "Look up facts",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string"
+            }
+          }
+        },
+        "strict": true
+      }
+    }
+  ],
+  "tool_choice": {
+    "type": "function",
+    "function": {
+      "name": "lookup"
+    }
+  },
+  "parallel_tool_calls": false,
+  "service_tier": "auto",
+  "store": false,
+  "metadata": {
+    "trace": "fixture"
+  },
+  "modalities": [
+    "text"
+  ],
+  "reasoning_effort": "low",
+  "verbosity": "medium",
+  "prompt_cache_key": "cache-1",
+  "safety_identifier": "user-hash",
+  "user": "user-42",
+  "reasoning_content": "vendor extension"
+}
