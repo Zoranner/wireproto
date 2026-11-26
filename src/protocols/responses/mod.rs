@@ -1,13 +1,15 @@
-//! OpenAI Responses 线协议编解码。
+//! OpenAI Responses codec.
 //!
-//! 端点 `POST /responses`：JSON 请求、JSON 响应、SSE 事件流与错误体。
-//! 字段以官方 OpenAPI spec 生成的 `openai-python` 类型为准（2026-11-26 读取：
-//! `responses/response.py`、`response_create_params.py`、`response_output_item.py`、
-//! `response_output_message.py`、`response_reasoning_item.py`、`response_usage.py`）。
+//! Endpoint `POST /responses`: JSON request, JSON response, SSE event stream, and error
+//! body. Fields follow the `openai-python` types generated from the OpenAPI
+//! specification, read on 2026-11-26: `responses/response.py`,
+//! `response_create_params.py`, `response_output_item.py`, `response_output_message.py`,
+//! `response_reasoning_item.py`, and `response_usage.py`.
 //!
-//! 这个协议的类型面比 chat completions 宽得多：官方目前有 shell、mcp、apply_patch、
-//! 图像生成等四十多种事件和二十多种输入输出条目。本模块只建模其中的稳定核心，
-//! 其余条目按宽容结构体解码并靠 `extra` 双向保留，不为未消费的类型造枚举。
+//! The type surface is much wider than chat completions: the specification defines more
+//! than forty events and more than twenty input and output items, including shell, MCP,
+//! apply_patch, and image generation. This module models the stable core; other items
+//! decode into tolerant structs and round-trip through `extra`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -28,433 +30,433 @@ pub use validate::validate;
 
 /// `POST /responses`
 pub const RESPONSES_PATH: &str = "/responses";
-/// 响应的 `object` 取值。
+/// `object` value of a response.
 pub const OBJECT_RESPONSE: &str = "response";
 
-/// 条目类型：消息。
+/// Item type: message.
 pub const ITEM_MESSAGE: &str = "message";
-/// 条目类型：函数调用。
+/// Item type: function call.
 pub const ITEM_FUNCTION_CALL: &str = "function_call";
-/// 条目类型：函数调用结果。
+/// Item type: function call output.
 pub const ITEM_FUNCTION_CALL_OUTPUT: &str = "function_call_output";
-/// 条目类型：推理项。
+/// Item type: reasoning.
 pub const ITEM_REASONING: &str = "reasoning";
 
-/// 内容类型：输出文本。
+/// Content type: output text.
 pub const CONTENT_OUTPUT_TEXT: &str = "output_text";
-/// 内容类型：输入文本。
+/// Content type: input text.
 pub const CONTENT_INPUT_TEXT: &str = "input_text";
-/// 内容类型：输入图像。
+/// Content type: input image.
 pub const CONTENT_INPUT_IMAGE: &str = "input_image";
-/// 内容类型：输入文件。
+/// Content type: input file.
 pub const CONTENT_INPUT_FILE: &str = "input_file";
-/// 内容类型：拒答。
+/// Content type: refusal.
 pub const CONTENT_REFUSAL: &str = "refusal";
 
-/// `/responses` 的请求体。
+/// `/responses` request body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
-    /// 模型 ID。本库不维护模型目录。
+    /// Model ID. The crate keeps no model catalog.
     pub model: String,
-    /// 输入：整段文本，或条目数组。
+    /// Input: a single text block or an array of items.
     pub input: Input,
-    /// 系统级指令。
+    /// System-level instructions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
-    /// 输出 token 上限。
+    /// Output token limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_output_tokens: Option<u32>,
-    /// 采样温度。
+    /// Sampling temperature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f64>,
-    /// 核采样阈值。
+    /// Nucleus sampling threshold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f64>,
-    /// 是否返回事件流。
+    /// Return an event stream.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream: Option<bool>,
-    /// 是否允许存储本次结果。
+    /// Allow storing this result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<bool>,
-    /// 续接的上一次响应 id。
+    /// Previous response to continue from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_response_id: Option<String>,
-    /// 可用工具。
+    /// Available tools.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<Tool>>,
-    /// 工具选择策略。
+    /// Tool selection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<Value>,
-    /// 是否允许并行工具调用。
+    /// Allow parallel tool calls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parallel_tool_calls: Option<bool>,
-    /// 推理配置。
+    /// Reasoning configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<Value>,
-    /// 输出文本配置。
+    /// Output text configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<Value>,
-    /// 截断策略。
+    /// Truncation strategy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truncation: Option<String>,
-    /// 需要额外返回的字段。
+    /// Additional fields to return.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub include: Option<Vec<String>>,
-    /// 服务档位。
+    /// Service tier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_tier: Option<String>,
-    /// 终端用户标识。
+    /// End-user identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
-    /// 附加元数据。
+    /// Attached metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Map<String, Value>>,
-    /// 是否后台执行。
+    /// Run in the background.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<bool>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 请求输入。
+/// Request input.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Input {
-    /// 整段文本。
+    /// A single text block.
     Text(String),
-    /// 条目数组。
+    /// An array of items.
     Items(Vec<InputItem>),
 }
 
-/// 一个输入条目。不同 `type` 的字段是并集，缺省为 `None`，
-/// 未建模条目也能原样保留。
+/// One input item. The fields of all types form a union; absent fields are `None`, and
+/// unmodelled items round-trip.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InputItem {
-    /// 条目类型，取值见 `ITEM_*`。
+    /// Item type, see `ITEM_*`.
     #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
-    /// 条目 id。
+    /// Item id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    /// 角色，消息条目使用。
+    /// Role, used by message items.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
-    /// 消息内容。
+    /// Message content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<InputContent>,
-    /// 函数调用的 id。
+    /// Function call id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub call_id: Option<String>,
-    /// 函数名。
+    /// Function name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// 函数参数字符串。
+    /// Function arguments as a string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arguments: Option<String>,
-    /// 函数调用结果。
+    /// Function call output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<Value>,
-    /// 推理摘要。
+    /// Reasoning summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<Vec<SummaryText>>,
-    /// 加密的推理内容。
+    /// Encrypted reasoning content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub encrypted_content: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 输入内容。
+/// Input content.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum InputContent {
-    /// 纯文本。
+    /// Plain text.
     Text(String),
-    /// 内容片段数组。
+    /// Array of content parts.
     Parts(Vec<InputPart>),
 }
 
-/// 一个输入片段。用宽容结构体而不是按 `type` 分派的枚举。
+/// One input part. A tolerant struct rather than a `type`-tagged enum.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InputPart {
-    /// 片段类型，取值见 `CONTENT_INPUT_*`。
+    /// Part type, see `CONTENT_INPUT_*`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// 文本内容。
+    /// Text content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// 图像地址。官方不同版本先后用过字符串和对象，这里按原样保留。
+    /// Image address. Specification versions have used both a string and an object; the value stays raw.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_url: Option<Value>,
-    /// 图像细节级别。
+    /// Image detail level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-    /// 已上传文件的 id。
+    /// Uploaded file id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_id: Option<String>,
-    /// 内联文件数据。
+    /// Inline file data.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_data: Option<String>,
-    /// 文件名。
+    /// File name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filename: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 一个工具定义。官方工具有 function、custom、web_search、mcp、shell 等十几种，
-/// 这里只把 function 的常用字段单独建模，其余字段和其余工具类型都进 `extra`，
-/// 所以任何工具对象都能原样解码，不会因为不认识某个工具类型而拒绝整条请求。
+/// One tool definition. The specification defines more than ten tool types: function,
+/// custom, web_search, MCP, shell, and others. Only the common function fields are
+/// modelled here; other fields and tool types go to `extra`, so any tool object decodes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tool {
-    /// 工具类型，常见取值 `function`。
+    /// Tool type, commonly `function`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// 函数名，function 工具使用。
+    /// Function name, used by function tools.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// 函数说明。
+    /// Function description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// JSON Schema 形式的参数定义。
+    /// Parameters as a JSON Schema.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameters: Option<Value>,
-    /// 是否严格按 schema 校验。
+    /// Validate strictly against the schema.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strict: Option<bool>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// `/responses` 的响应体。
+/// `/responses` response body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
-    /// 响应 id。
+    /// Response id.
     pub id: String,
-    /// 对象类型，通常为 `response`。
+    /// Object type, usually `response`.
     pub object: String,
-    /// 创建时间的 Unix 时间戳（秒）。
+    /// Creation time as a Unix timestamp in seconds.
     pub created_at: u64,
-    /// 状态，例如 `completed`、`in_progress`、`incomplete`、`failed`。
+    /// Status, for example `completed`, `in_progress`, `incomplete`, or `failed`.
     pub status: String,
-    /// 生成响应的模型。
+    /// Model that produced the response.
     pub model: String,
-    /// 输出条目。
+    /// Output items.
     pub output: Vec<OutputItem>,
-    /// 错误详情。
+    /// Error detail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<Value>,
-    /// 未完成原因。
+    /// Reason the response is incomplete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incomplete_details: Option<IncompleteDetails>,
-    /// 请求里的系统级指令回显。
+    /// System-level instructions echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
-    /// 输出 token 上限回显。
+    /// Output token limit echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_output_tokens: Option<u32>,
-    /// 是否允许并行工具调用。
+    /// Allow parallel tool calls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parallel_tool_calls: Option<bool>,
-    /// 续接的上一次响应 id。
+    /// Previous response this one continues from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_response_id: Option<String>,
-    /// 推理配置回显。
+    /// Reasoning configuration echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<Value>,
-    /// 是否允许存储。
+    /// Whether storing was allowed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<bool>,
-    /// 采样温度回显。
+    /// Sampling temperature echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f64>,
-    /// 输出文本配置回显。
+    /// Output text configuration echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<Value>,
-    /// 工具选择回显。
+    /// Tool selection echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<Value>,
-    /// 工具列表回显。
+    /// Tool list echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<Tool>>,
-    /// 核采样阈值回显。
+    /// Nucleus sampling threshold echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f64>,
-    /// 截断策略回显。
+    /// Truncation strategy echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truncation: Option<String>,
-    /// token 用量。
+    /// Token usage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<Usage>,
-    /// 终端用户标识回显。
+    /// End-user identifier echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
-    /// 附加元数据回显。
+    /// Attached metadata echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Map<String, Value>>,
-    /// 服务档位。
+    /// Service tier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_tier: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 未完成原因。
+/// Reason the response is incomplete.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IncompleteDetails {
-    /// `max_output_tokens`、`max_messages`、`content_filter` 或 `steered`。
+    /// `max_output_tokens`, `max_messages`, `content_filter`, or `steered`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 一个输出条目。消息、函数调用、推理项共用这个宽容结构，
-/// 其他条目按未建模字段保留。
+/// One output item. Messages, function calls, and reasoning items share this tolerant
+/// struct; other items stay in the unmodelled fields.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OutputItem {
-    /// 条目类型，取值见 `ITEM_*`。
+    /// Item type, see `ITEM_*`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// 条目 id。
+    /// Item id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    /// 状态。
+    /// Status.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    /// 角色，消息条目使用。
+    /// Role, used by message items.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
-    /// 消息内容。
+    /// Message content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<Vec<OutputPart>>,
-    /// 函数调用 id。
+    /// Function call id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub call_id: Option<String>,
-    /// 函数名。
+    /// Function name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// 函数参数字符串。
+    /// Function arguments as a string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arguments: Option<String>,
-    /// 推理摘要。
+    /// Reasoning summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<Vec<SummaryText>>,
-    /// 加密的推理内容。
+    /// Encrypted reasoning content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub encrypted_content: Option<String>,
-    /// 消息阶段，例如 `commentary` 或 `final_answer`。
+    /// Message phase, for example `commentary` or `final_answer`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 一个输出片段。
+/// One output part.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OutputPart {
-    /// 片段类型，取值见 `CONTENT_OUTPUT_TEXT`、`CONTENT_REFUSAL`。
+    /// Part type, see `CONTENT_OUTPUT_TEXT` and `CONTENT_REFUSAL`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// 文本内容。
+    /// Text content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// 拒答说明。
+    /// Refusal note.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refusal: Option<String>,
-    /// 引用标注等附加信息，原样保留。
+    /// Citations and other extra information, preserved as-is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub annotations: Option<Vec<Value>>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 推理摘要的一段。
+/// One segment of a reasoning summary.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SummaryText {
-    /// 文本。
+    /// Text.
     pub text: String,
-    /// 类型，通常为 `summary_text`。
+    /// Type, usually `summary_text`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// token 用量。
+/// Token usage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Usage {
-    /// 输入 token 数。
+    /// Input token count.
     pub input_tokens: u32,
-    /// 输出 token 数。
+    /// Output token count.
     pub output_tokens: u32,
-    /// 总 token 数。
+    /// Total token count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total_tokens: Option<u32>,
-    /// 输入 token 明细。
+    /// Input token details.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_tokens_details: Option<InputTokensDetails>,
-    /// 输出 token 明细。
+    /// Output token details.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_tokens_details: Option<OutputTokensDetails>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 输入 token 明细。
+/// Input token details.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InputTokensDetails {
-    /// 命中缓存的 token 数。
+    /// Tokens read from cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cached_tokens: Option<u32>,
-    /// 写入缓存的 token 数。
+    /// Tokens written to cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_write_tokens: Option<u32>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 输出 token 明细。
+/// Output token details.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OutputTokensDetails {
-    /// 推理 token 数。
+    /// Reasoning tokens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_tokens: Option<u32>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl Request {
-    /// 从字节解码。只保证结构正确，规范约束交给 `validate()`。
+    /// Decodes from bytes. Structure only; specification constraints go to `validate()`.
     pub fn from_slice(bytes: &[u8]) -> Result<Self> {
         serde_json::from_slice(bytes).map_err(Error::Json)
     }
 
-    /// 编码成字节。
+    /// Encodes to bytes.
     pub fn to_vec(&self) -> Result<Vec<u8>> {
         serde_json::to_vec(self).map_err(Error::Json)
     }
 }
 
 impl Response {
-    /// 从字节解码。
+    /// Decodes from bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self> {
         serde_json::from_slice(bytes).map_err(Error::Json)
     }
 
-    /// 编码成字节。
+    /// Encodes to bytes.
     pub fn to_vec(&self) -> Result<Vec<u8>> {
         serde_json::to_vec(self).map_err(Error::Json)
     }
