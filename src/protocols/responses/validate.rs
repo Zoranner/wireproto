@@ -1,12 +1,12 @@
-//! `/responses` 请求的规范约束。
+//! Specification constraints for `/responses` requests.
 
 use crate::error::{Error, Result};
 
 use super::{Input, Request};
 
-/// 检查规范约束。`from_slice` 不做这些检查。
+/// Checks the specification constraints. `from_slice` performs none of these.
 ///
-/// 覆盖模型不能为空、输入不能为空；其余范围与组合约束留到出现真实需求再加。
+/// Covers a non-empty model and input. Other ranges and combinations follow real needs.
 pub fn validate(request: &Request) -> Result<()> {
     if request.model.trim().is_empty() {
         return Err(Error::Validation {

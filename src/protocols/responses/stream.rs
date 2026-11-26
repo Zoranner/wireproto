@@ -1,8 +1,9 @@
-//! Responses 的 SSE 事件流。
+//! Responses SSE event stream.
 //!
-//! 官方事件面很宽，本模块用一个宽容结构体承载全部事件：`type` 保留事件名，
-//! 常用字段单独建模，其余进 `extra`。事件流以 `response.completed`、
-//! `response.failed` 或 `response.incomplete` 结束，没有 `[DONE]` 标记。
+//! The specification defines a wide event surface. One tolerant struct carries every
+//! event: `type` keeps the event name, common fields are modelled, and the rest goes to
+//! `extra`. The stream ends with `response.completed`, `response.failed`, or
+//! `response.incomplete`; there is no `[DONE]` marker.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -10,75 +11,75 @@ use serde_json::{Map, Value};
 use crate::error::{Error, Result};
 use crate::sse;
 
-/// 事件：响应已创建。
+/// Event: response created.
 pub const EVENT_CREATED: &str = "response.created";
-/// 事件：输出条目已加入。
+/// Event: output item added.
 pub const EVENT_OUTPUT_ITEM_ADDED: &str = "response.output_item.added";
-/// 事件：输出条目已完成。
+/// Event: output item done.
 pub const EVENT_OUTPUT_ITEM_DONE: &str = "response.output_item.done";
-/// 事件：文本增量。
+/// Event: text delta.
 pub const EVENT_OUTPUT_TEXT_DELTA: &str = "response.output_text.delta";
-/// 事件：文本完成。
+/// Event: text done.
 pub const EVENT_OUTPUT_TEXT_DONE: &str = "response.output_text.done";
-/// 事件：响应完成。
+/// Event: response completed.
 pub const EVENT_COMPLETED: &str = "response.completed";
-/// 事件：响应失败。
+/// Event: response failed.
 pub const EVENT_FAILED: &str = "response.failed";
-/// 事件：响应未完成。
+/// Event: response incomplete.
 pub const EVENT_INCOMPLETE: &str = "response.incomplete";
-/// 事件：流内错误。
+/// Event: stream error.
 pub const EVENT_ERROR: &str = "error";
 
-/// 一条流式事件。
+/// One stream event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamEvent {
-    /// 事件名，取值见 `EVENT_*`；未知事件也能解码。
+    /// Event name, see `EVENT_*`; unknown events also decode.
     #[serde(rename = "type")]
     pub kind: String,
-    /// 事件序号。
+    /// Event sequence number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sequence_number: Option<u64>,
-    /// 完整响应快照，`response.*` 事件携带。
+    /// Complete response snapshot, carried by `response.*` events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response: Option<super::Response>,
-    /// 相关条目，`response.output_item.*` 事件携带。
+    /// Related item, carried by `response.output_item.*` events.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<super::OutputItem>,
-    /// 条目 id。
+    /// Item id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
-    /// 输出条目在数组里的序号。
+    /// Index of the output item in the array.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_index: Option<u32>,
-    /// 内容片段在数组里的序号。
+    /// Index of the content part in the array.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_index: Option<u32>,
-    /// 文本增量。
+    /// Text delta.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delta: Option<String>,
-    /// 完整文本。
+    /// Complete text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// 错误详情。
+    /// Error detail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<Value>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl StreamEvent {
-    /// 从 `data` 字段解析。
+    /// Parses the `data` field.
     pub fn from_data(data: &str) -> Result<Self> {
         serde_json::from_str(data).map_err(Error::Json)
     }
 
-    /// 从 SSE 事件解析。
+    /// Parses an SSE event.
     pub fn from_event(event: &sse::Event) -> Result<Self> {
         Self::from_data(&event.data)
     }
 
-    /// 是否是终止事件。
+    /// Whether this is a terminal event.
     pub fn is_terminal(&self) -> bool {
         matches!(
             self.kind.as_str(),
@@ -88,12 +89,12 @@ impl StreamEvent {
 }
 
 impl StreamEvent {
-    /// 从字节解码。
+    /// Decodes from bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self> {
         serde_json::from_slice(bytes).map_err(Error::Json)
     }
 
-    /// 编码成字节。
+    /// Encodes to bytes.
     pub fn to_vec(&self) -> Result<Vec<u8>> {
         serde_json::to_vec(self).map_err(Error::Json)
     }
