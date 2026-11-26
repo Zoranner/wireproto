@@ -76,7 +76,7 @@ Anthropic Messages、Gemini、语音、实时语音，以及带 multipart 请求
 
 - [架构](docs/design/zh-CN/architecture.md)：结构与规则
 - [路标](docs/design/zh-CN/roadmap.md)：现状与后续工作
-- [新增协议](docs/design/zh-CN/extension.md)：操作步骤
+- [新增协议](docs/design/zh-CN/extending.md)：操作步骤
 - [仓库规则](AGENTS.md)
 
 ## 许可

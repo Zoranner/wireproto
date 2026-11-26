@@ -1,6 +1,6 @@
 # 新增一个协议
 
-[English](../extension.md) | 中文
+[English](../extending.md) | 中文
 
 每步都要留下可检查的产物。
 

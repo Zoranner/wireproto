@@ -1,6 +1,6 @@
 # Adding a protocol
 
-English | [中文](zh-CN/extension.md)
+English | [中文](zh-CN/extending.md)
 
 Each step produces a checkable artifact.
 

@@ -76,7 +76,7 @@ Next protocols: Anthropic Messages, Gemini, audio, realtime, and image edits wit
 
 - [Architecture](docs/design/architecture.md): structure and rules
 - [Roadmap](docs/design/roadmap.md): current surface and next work
-- [Adding a protocol](docs/design/extension.md): step-by-step procedure
+- [Adding a protocol](docs/design/extending.md): step-by-step procedure
 - [Repository rules](AGENTS.md)
 
 ## License

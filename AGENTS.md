@@ -44,7 +44,7 @@ A capability enters `sse`, `frame`, `body`, or `error` only when a second protoc
 - public entry names: `Request`, `Response`, `StreamEvent`, `ErrorBody`, `validate`; a module with one endpoint uses these names, a module with several uses endpoint-specific names
 - inline image and audio data stay strings
 - fixtures record their origin: captured traffic carries no marker, documentation-derived samples carry `.synthetic`, and the protocol's `tests/mod.rs` plus the README state the origin
-- a new protocol follows the six steps in `docs/design/extension.md`, ending with the shared-layer review
+- a new protocol follows the six steps in `docs/design/extending.md`, ending with the shared-layer review
 - library code avoids `unwrap` and `expect`; tests may use them for diagnosable failures
 - protocol modules stay independent of each other, and `tests/module_isolation.rs` enforces it
 
