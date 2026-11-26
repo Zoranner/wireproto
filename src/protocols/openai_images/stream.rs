@@ -1,9 +1,10 @@
-//! 图像生成的事件流。
+//! Image generation event stream.
 //!
-//! 开启 `stream` 后，官方只发两种事件：`image_generation.partial_image` 和
-//! `image_generation.completed`，字段以 `openai-python` 的
-//! `image_gen_partial_image_event.py`、`image_gen_completed_event.py` 为准
-//! （2026-11-26 读取）。两者都不带 `[DONE]`，流结束即结束。
+//! With `stream` enabled the specification emits two events:
+//! `image_generation.partial_image` and `image_generation.completed`. Fields follow the
+//! `openai-python` types `image_gen_partial_image_event.py` and
+//! `image_gen_completed_event.py`, read on 2026-11-26. Neither event carries `[DONE]`;
+//! the stream simply ends.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -11,58 +12,58 @@ use serde_json::{Map, Value};
 use crate::error::{Error, Result};
 use crate::sse;
 
-/// 事件：一张中间图可用。
+/// Event: a partial image is available.
 pub const EVENT_PARTIAL_IMAGE: &str = "image_generation.partial_image";
-/// 事件：最终图可用。
+/// Event: the final image is available.
 pub const EVENT_COMPLETED: &str = "image_generation.completed";
 
-/// 一条图像生成事件。两种事件共用这个结构，字段按事件类型出现。
+/// One image generation event. Both events share this struct; fields appear by event type.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamEvent {
-    /// 事件名，取值见 `EVENT_*`；新增事件类型也能解码。
+    /// Event name, see `EVENT_*`; new event types also decode.
     #[serde(rename = "type")]
     pub kind: String,
-    /// base64 编码的图像数据。本库不解码。
+    /// Base64-encoded image data. The crate does not decode it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub b64_json: Option<String>,
-    /// 背景设置。
+    /// Background setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<String>,
-    /// 事件创建时间的 Unix 时间戳（秒）。
+    /// Event creation time as a Unix timestamp in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<u64>,
-    /// 输出格式。
+    /// Output format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_format: Option<String>,
-    /// 中间图的 0 基序号，只有 partial_image 事件携带。
+    /// Zero-based index of the partial image; only partial-image events carry it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partial_image_index: Option<u32>,
-    /// 质量设置。
+    /// Quality setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality: Option<String>,
-    /// 尺寸。
+    /// Dimensions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
-    /// token 用量，completed 事件可能携带，结构按模型变化，原样保留。
+    /// Token usage. A completed event may carry it; the shape varies by model and stays raw.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<Value>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl StreamEvent {
-    /// 从 `data` 字段解析。
+    /// Parses the `data` field.
     pub fn from_data(data: &str) -> Result<Self> {
         serde_json::from_str(data).map_err(Error::Json)
     }
 
-    /// 从 SSE 事件解析。
+    /// Parses an SSE event.
     pub fn from_event(event: &sse::Event) -> Result<Self> {
         Self::from_data(&event.data)
     }
 
-    /// 是否是最终图事件。
+    /// Whether this is the final-image event.
     pub fn is_completed(&self) -> bool {
         self.kind == EVENT_COMPLETED
     }
