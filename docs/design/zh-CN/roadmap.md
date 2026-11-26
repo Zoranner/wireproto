@@ -1,6 +1,6 @@
 # wireproto 路线
 
-[English](roadmap.md) | 中文
+[English](../roadmap.md) | 中文
 
 ## 第一阶段范围
 

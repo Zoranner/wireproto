@@ -2,7 +2,7 @@
 
 Wire-protocol codecs for LLM APIs: bytes in, bytes out, no I/O.
 
-English | [中文](README.zh.md)
+English | [中文](zh-CN/README.md)
 
 `wireproto` turns the JSON and SSE payloads of LLM APIs into typed Rust values and back into bytes. Clients and servers share the same protocol-native types, each protocol keeps its own field names and semantics, and the crate works with the bytes you already have.
 

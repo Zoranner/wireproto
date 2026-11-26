@@ -1,8 +1,8 @@
 # 新增一个协议
 
-[English](extension.md) | 中文
+[English](../extension.md) | 中文
 
-按 `roadmap.zh.md`「新增一个协议的步骤」整理成可执行清单。每步都要留下可检查的产物。
+按 `roadmap.md`「新增一个协议的步骤」整理成可执行清单。每步都要留下可检查的产物。
 
 ## 收集真实报文
 

@@ -1,6 +1,6 @@
 # wireproto architecture and boundaries
 
-English | [中文](architecture.zh.md)
+English | [中文](zh-CN/architecture.md)
 
 ## Positioning
 

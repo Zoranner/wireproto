@@ -1,6 +1,6 @@
 # wireproto roadmap
 
-English | [中文](roadmap.zh.md)
+English | [中文](zh-CN/roadmap.md)
 
 ## First stage
 

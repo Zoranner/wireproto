@@ -1,6 +1,6 @@
 # wireproto 架构与边界
 
-[English](architecture.md) | 中文
+[English](../architecture.md) | 中文
 
 ## 定位
 

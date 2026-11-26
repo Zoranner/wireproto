@@ -2,7 +2,7 @@
 
 面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，不做网络层。
 
-[English](README.md) | 中文
+[English](../README.md) | 中文
 
 `wireproto` 把 LLM API 的 JSON 与 SSE 报文转成类型化的 Rust 值，再转回字节。客户端与服务端共用同一套协议原生类型，每个协议保留自己的字段名与语义，你手里已有的字节可以直接交给它。
 
@@ -74,10 +74,10 @@ Anthropic Messages、Gemini、语音、实时语音，以及带 multipart 请求
 
 ## 文档
 
-- [架构](docs/design/architecture.zh.md)
-- [路标](docs/design/roadmap.zh.md)
-- [新增协议](docs/design/extension.zh.md)
-- [仓库规则](AGENTS.zh.md)
+- [架构](../docs/design/architecture.md)
+- [路标](../docs/design/roadmap.md)
+- [新增协议](../docs/design/extension.md)
+- [仓库规则](AGENTS.md)
 
 ## 许可
 
