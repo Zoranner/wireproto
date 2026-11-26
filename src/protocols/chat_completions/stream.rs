@@ -1,7 +1,7 @@
-//! Chat Completions 的 SSE 事件流与累加器。
+//! Chat Completions SSE event stream and accumulator.
 //!
-//! 每个事件块的 `object` 是 `chat.completion.chunk`，增量放在 `choices[].delta`。
-//! 流的最后一条是 `data: [DONE]`，官方 SDK 用前缀匹配判断。
+//! Each chunk has `object` set to `chat.completion.chunk`, with deltas under `choices[].delta`.
+//! The stream ends with `data: [DONE]`, which the official SDK matches by prefix.
 
 use std::collections::BTreeMap;
 
@@ -13,20 +13,20 @@ use crate::sse;
 
 use super::Usage;
 
-/// 流终止标记。
+/// Stream terminator.
 pub const DONE_SENTINEL: &str = "[DONE]";
 
-/// 从 SSE 事件里解出的一条流式事件。
+/// One stream event decoded from an SSE event.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StreamEvent {
-    /// 一个增量事件块。
+    /// An incremental chunk.
     Chunk(Box<Chunk>),
-    /// 流结束标记。
+    /// Stream terminator marker.
     Done,
 }
 
 impl StreamEvent {
-    /// 从 `data` 字段解析。以 `[DONE]` 开头即为结束标记。
+    /// Parses the `data` field. A value starting with `[DONE]` is the terminator.
     pub fn from_data(data: &str) -> Result<Self> {
         if data.starts_with(DONE_SENTINEL) {
             return Ok(Self::Done);
@@ -36,166 +36,166 @@ impl StreamEvent {
             .map_err(Error::Json)
     }
 
-    /// 从 SSE 事件解析。
+    /// Parses an SSE event.
     pub fn from_event(event: &sse::Event) -> Result<Self> {
         Self::from_data(&event.data)
     }
 }
 
-/// 一个流式事件块。
+/// One streamed chunk.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Chunk {
-    /// 响应 id，同一流内保持不变。
+    /// Response id, stable within the stream.
     pub id: String,
-    /// 对象类型，通常为 `chat.completion.chunk`。
+    /// Object type, usually `chat.completion.chunk`.
     pub object: String,
-    /// 创建时间的 Unix 时间戳（秒）。
+    /// Creation time as a Unix timestamp in seconds.
     pub created: u64,
-    /// 生成响应的模型。
+    /// Model that produced the response.
     pub model: String,
-    /// 增量候选。开启 `include_usage` 时最后一个事件块可以是空数组。
+    /// Incremental candidates. With `include_usage`, the last chunk can carry an empty array.
     pub choices: Vec<StreamChoice>,
-    /// token 用量，通常只出现在最后一个事件块。
+    /// Token usage, usually only on the last chunk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<Usage>,
-    /// 服务档位。
+    /// Service tier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_tier: Option<String>,
-    /// 后端配置指纹。
+    /// Backend configuration fingerprint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub system_fingerprint: Option<String>,
-    /// 用于归一化事件块大小的填充串。
+    /// Padding that normalizes chunk size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub obfuscation: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 一个增量候选。
+/// One incremental candidate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamChoice {
-    /// 候选序号。
+    /// Candidate index.
     pub index: u32,
-    /// 增量内容。
+    /// Incremental content.
     pub delta: Delta,
-    /// 结束原因，取值见 `super::FINISH_*`。
+    /// Stop reason, see `super::FINISH_*`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finish_reason: Option<String>,
-    /// logprob 明细，原样保留。
+    /// Log probability details, preserved as-is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logprobs: Option<Value>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 增量内容。所有字段都是可选的分片，不能当成完整值使用。
+/// Incremental content. Every field is a fragment; treat none of them as a complete value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Delta {
-    /// 文本分片。
+    /// Text fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
-    /// 角色，通常只在第一个事件块出现。
+    /// Role, usually only on the first chunk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
-    /// 拒答说明的分片。
+    /// Refusal fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refusal: Option<String>,
-    /// 工具调用的分片，按 `index` 归并。
+    /// Tool-call fragments, merged by `index`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<DeltaToolCall>>,
-    /// 已废弃的函数调用分片。
+    /// Deprecated function-call fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub function_call: Option<DeltaFunctionCall>,
-    /// 音频输出分片。
+    /// Audio output fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio: Option<DeltaAudio>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 工具调用的增量分片。
+/// Incremental tool-call fragment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeltaToolCall {
-    /// 调用序号，同一流内稳定。
+    /// Call index, stable within the stream.
     pub index: u32,
-    /// 调用 id，通常只在第一个分片出现。
+    /// Call id, usually only in the first fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    /// 工具类型，通常只在第一个分片出现。
+    /// Tool type, usually only in the first fragment.
     #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
-    /// 函数名与参数分片。
+    /// Function name and argument fragments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub function: Option<DeltaFunction>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 函数调用的增量分片。
+/// Incremental function-call fragment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeltaFunction {
-    /// 函数名分片。
+    /// Function name fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// 参数分片，需要调用方拼接后再解析。
+    /// Argument fragment; the caller joins the fragments before parsing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arguments: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 已废弃的函数调用分片。
+/// Deprecated function-call fragment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeltaFunctionCall {
-    /// 函数名分片。
+    /// Function name fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// 参数分片。
+    /// Argument fragment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arguments: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 音频输出分片。
+/// Audio output fragment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeltaAudio {
-    /// 音频响应 id。
+    /// Audio response id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    /// base64 音频数据。
+    /// Base64 audio data.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<String>,
-    /// 音频过期时间的 Unix 时间戳（秒）。
+    /// Expiry time as a Unix timestamp in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<i64>,
-    /// 音频转写文本。
+    /// Audio transcript.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl Chunk {
-    /// 从字节解码一个事件块。
+    /// Decodes one chunk from bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self> {
         serde_json::from_slice(bytes).map_err(Error::Json)
     }
 
-    /// 编码成字节。
+    /// Encodes to bytes.
     pub fn to_vec(&self) -> Result<Vec<u8>> {
         serde_json::to_vec(self).map_err(Error::Json)
     }
 }
 
-/// 把增量事件块拼成完整结果。
+/// Assembles chunks into a complete result.
 #[derive(Debug, Default)]
 pub struct StreamAccumulator {
     id: Option<String>,
@@ -228,12 +228,12 @@ struct ToolCallState {
 }
 
 impl StreamAccumulator {
-    /// 创建累加器。
+    /// Creates an accumulator.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// 累加一个事件。`Done` 只置位，不产生内容。
+    /// Adds one event. `Done` only sets the flag.
     pub fn push(&mut self, event: &StreamEvent) {
         match event {
             StreamEvent::Done => self.done = true,
@@ -241,12 +241,12 @@ impl StreamAccumulator {
         }
     }
 
-    /// 是否已经收到终止标记。
+    /// Whether the terminator has arrived.
     pub fn is_done(&self) -> bool {
         self.done
     }
 
-    /// 取出拼接结果。
+    /// Returns the assembled result.
     pub fn finish(self) -> Assembled {
         Assembled {
             id: self.id,
@@ -354,57 +354,57 @@ impl ChoiceState {
     }
 }
 
-/// 累加结果。
+/// Assembled result.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Assembled {
-    /// 响应 id。
+    /// Response id.
     pub id: Option<String>,
-    /// 对象类型。
+    /// Object type.
     pub object: Option<String>,
-    /// 创建时间。
+    /// Creation time.
     pub created: Option<u64>,
-    /// 模型。
+    /// Model.
     pub model: Option<String>,
-    /// 服务档位。
+    /// Service tier.
     pub service_tier: Option<String>,
-    /// 后端配置指纹。
+    /// Backend configuration fingerprint.
     pub system_fingerprint: Option<String>,
-    /// token 用量。
+    /// Token usage.
     pub usage: Option<Usage>,
-    /// 最后一个事件块携带的未建模字段。
+    /// Fields without a model from the last chunk.
     pub extra: Map<String, Value>,
-    /// 按序号排列的候选结果。
+    /// Candidates ordered by index.
     pub choices: Vec<AssembledChoice>,
 }
 
-/// 拼接后的一个候选结果。
+/// One assembled candidate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledChoice {
-    /// 候选序号。
+    /// Candidate index.
     pub index: u32,
-    /// 角色。
+    /// Role.
     pub role: Option<String>,
-    /// 拼接后的文本。
+    /// Assembled text.
     pub content: String,
-    /// 拼接后的拒答说明。
+    /// Assembled refusal.
     pub refusal: Option<String>,
-    /// 结束原因。
+    /// Stop reason.
     pub finish_reason: Option<String>,
-    /// 按序号排列的完整工具调用。
+    /// Complete tool calls ordered by index.
     pub tool_calls: Vec<AssembledToolCall>,
 }
 
-/// 拼接后的一个工具调用。
+/// One assembled tool call.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssembledToolCall {
-    /// 调用序号。
+    /// Call index.
     pub index: u32,
-    /// 调用 id。
+    /// Call id.
     pub id: Option<String>,
-    /// 工具类型。
+    /// Tool type.
     pub kind: Option<String>,
-    /// 函数名。
+    /// Function name.
     pub name: Option<String>,
-    /// 拼接后的参数 JSON 文本。
+    /// Joined argument text.
     pub arguments: String,
 }

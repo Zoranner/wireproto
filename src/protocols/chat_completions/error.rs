@@ -1,48 +1,48 @@
-//! OpenAI 风格的错误响应体。
+//! OpenAI-style error response body.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 
-/// 错误响应体。
+/// Error response body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ErrorBody {
-    /// 错误详情。
+    /// Error detail.
     pub error: ErrorDetail,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
-/// 错误详情。四个字段都用 `Option`：错误体来自各类上游和网关，
-/// 缺字段时先收下，由调用方判断怎么处理。
+/// Error detail. All four fields are `Option`, because error bodies come from many
+/// upstreams and gateways; a partial body still decodes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ErrorDetail {
-    /// 人读的错误描述。
+    /// Human-readable error description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-    /// 错误类别。
+    /// Error category.
     #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
-    /// 相关参数名。
+    /// Related parameter name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub param: Option<String>,
-    /// 机器可读的错误码。
+    /// Machine-readable error code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
-    /// 未建模的字段，原样保留。
+    /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 impl ErrorBody {
-    /// 从字节解码。
+    /// Decodes from bytes.
     pub fn from_slice(bytes: &[u8]) -> Result<Self> {
         serde_json::from_slice(bytes).map_err(Error::Json)
     }
 
-    /// 编码成字节。
+    /// Encodes to bytes.
     pub fn to_vec(&self) -> Result<Vec<u8>> {
         serde_json::to_vec(self).map_err(Error::Json)
     }
