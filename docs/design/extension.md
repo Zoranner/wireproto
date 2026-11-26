@@ -1,5 +1,7 @@
 # Adding a protocol
 
+English | [中文](extension.zh.md)
+
 These steps follow the roadmap's protocol checklist and produce a checkable artifact at each stage.
 
 ## Capture real messages

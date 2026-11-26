@@ -1,5 +1,7 @@
 # wireproto architecture and boundaries
 
+English | [中文](architecture.zh.md)
+
 ## Positioning
 
 Wire-protocol codec library for AI model APIs. One set of protocol-native types serves clients and servers; the crate owns message bytes and leaves delivery to the caller.

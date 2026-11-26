@@ -2,6 +2,8 @@
 
 Wire-protocol codecs for LLM APIs: bytes in, bytes out, no I/O.
 
+English | [中文](README.zh.md)
+
 `wireproto` turns the JSON and SSE payloads of LLM APIs into typed Rust values and back into bytes. Clients and servers share the same protocol-native types, each protocol keeps its own field names and semantics, and the crate works with the bytes you already have.
 
 ## Features
@@ -76,8 +78,6 @@ Next protocols: Anthropic Messages, Gemini, audio, realtime, and image edits wit
 - [Roadmap](docs/design/roadmap.md)
 - [Adding a protocol](docs/design/extension.md)
 - [Repository rules](AGENTS.md)
-
-Chinese editions sit next to the English sources: [README](README.zh-CN.md), [repository rules](AGENTS.zh-CN.md), and `*.zh-CN.md` for each design document.
 
 ## License
 

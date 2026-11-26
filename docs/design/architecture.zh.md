@@ -1,5 +1,7 @@
 # wireproto 架构与边界
 
+[English](architecture.md) | 中文
+
 ## 定位
 
 面向 AI 模型 API 的线协议编解码库。客户端与服务端共用同一套类型，只处理报文字节，不处理报文如何送达。
