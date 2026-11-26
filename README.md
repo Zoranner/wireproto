@@ -46,6 +46,10 @@ HTTP、TLS、鉴权、连接池、重试、路由、计量、会话管理。没�
 
 `src/protocols/*/tests/fixtures/*.synthetic.json` 全部是按官方文档构造的样例，不是真实抓包。拿到真实报文后逐个替换，并去掉 `.synthetic` 后缀。
 
+## 发布
+
+打 `vX.Y.Z` 标签推送即触发 `.github/workflows/release.yml`：先跑 fmt、clippy、test，再校验标签版本与 `Cargo.toml` 版本一致，最后发布到 crates.io。仓库没有常驻 CI，检查只在发布时执行。
+
 ## 文档
 
 - `docs/design/architecture.md`：边界与分层
