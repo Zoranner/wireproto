@@ -1,6 +1,6 @@
 # wireproto repository rules
 
-English | [中文](zh-CN/AGENTS.md)
+English | [中文](AGENTS.zh-CN.md)
 
 This file is the standing rule set for the repository. Read it before changing code, documentation, tests, or dependencies, then read `docs/design/architecture.md` for boundaries and layering and `docs/design/roadmap.md` for scope and sequencing. When the three disagree, stop and report instead of choosing a direction.
 
@@ -57,7 +57,7 @@ A capability enters `sse`, `frame`, `body`, or `error` only when a second protoc
 - headings carry no ordinals; section order expresses sequence
 - command examples use `text` blocks unless the command depends on a specific shell
 - record stable principles, facts, and boundaries; keep process logs, guesses, and open task lists out
-- English is the source language; each translation sits in a `<locale>/` directory next to the original, such as `zh-CN/README.md` beside `README.md`, and links back to its English source
+- English is the source language; translations sit next to the source, a `zh-CN/` directory inside a content directory such as `docs/design/zh-CN/`, or a `<name>.zh-CN.md` file beside a root document such as `README.zh-CN.md`
 
 ## Boundaries
 

@@ -2,7 +2,7 @@
 
 Wire-protocol codecs for LLM APIs: bytes in, bytes out, no I/O.
 
-English | [中文](zh-CN/README.md)
+English | [中文](README.zh-CN.md)
 
 `wireproto` decodes and encodes the JSON and SSE payloads of LLM APIs. Each protocol keeps its own field names and semantics, and clients and servers use the same types.
 

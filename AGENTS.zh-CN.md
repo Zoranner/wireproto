@@ -1,12 +1,12 @@
 # wireproto 仓库规则
 
-[English](../AGENTS.md) | 中文
+[English](AGENTS.md) | 中文
 
-本文件是本仓库的常驻规则。改动代码、文档、测试或依赖前先读一遍，再读 `../docs/design/zh-CN/architecture.md`（边界与分层）与 `../docs/design/zh-CN/roadmap.md`（范围与顺序）。三份文件冲突时停下来报告，不自行选择方向。
+本文件是本仓库的常驻规则。改动代码、文档、测试或依赖前先读一遍，再读 `docs/design/zh-CN/architecture.md`（边界与分层）与 `docs/design/zh-CN/roadmap.md`（范围与顺序）。三份文件冲突时停下来报告，不自行选择方向。
 
 ## 定位
 
-面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，客户端与服务端共用同一套协议原生类型。本库位于字节层；传输与网关职责由调用方承担。判断依据见 `../docs/design/zh-CN/architecture.md`。
+面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，客户端与服务端共用同一套协议原生类型。本库位于字节层；传输与网关职责由调用方承担。判断依据见 `docs/design/zh-CN/architecture.md`。
 
 ## 设计原则
 
@@ -46,7 +46,7 @@
 - 公开入口命名：`Request`、`Response`、`StreamEvent`、`ErrorBody`、`validate`；单端点模块用这套名字，多端点模块用带端点语义的名字
 - 内联图像与音频数据保持字符串
 - fixture 记录来源：真实抓包不带标记，按文档构造的样例带 `.synthetic`，并在该协议的 `tests/mod.rs` 与 README 写明来源
-- 新增协议按 `../docs/design/zh-CN/extension.md` 的六步执行，最后一步是共享层复查
+- 新增协议按 `docs/design/zh-CN/extension.md` 的六步执行，最后一步是共享层复查
 - 库代码避免 `unwrap` 与 `expect`；测试可以使用，失败信息要能定位
 - 协议模块之间保持独立，`tests/module_isolation.rs` 负责检查
 
@@ -57,7 +57,7 @@
 - 标题不带序号，顺序由章节先后表达
 - 命令示例用 `text` 代码块，只有命令依赖特定终端时才标注具体 shell
 - 记录稳定的原则、事实与边界；过程记录、推测与待办清单留在文档外
-- 英文是源语言；每个语言的译文放在原版旁边的 `<locale>/` 目录，例如 `README.md` 旁边的 `zh-CN/README.md`，并链接回英文原文
+- 英文是源语言；译文放在原版旁边：内容目录内用 `zh-CN/` 子目录，例如 `docs/design/zh-CN/`；根级文档用同名文件加语言后缀，例如 `README.zh-CN.md`
 
 ## 边界
 

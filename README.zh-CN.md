@@ -2,7 +2,7 @@
 
 面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，不做网络层。
 
-[English](../README.md) | 中文
+[English](README.md) | 中文
 
 `wireproto` 解码和编码 LLM API 的 JSON 与 SSE 报文。每个协议保留自己的字段名与语义，客户端与服务端使用同一套类型。
 
@@ -74,10 +74,10 @@ Anthropic Messages、Gemini、语音、实时语音，以及带 multipart 请求
 
 ## 文档
 
-- [架构](../docs/design/zh-CN/architecture.md)
-- [路标](../docs/design/zh-CN/roadmap.md)
-- [新增协议](../docs/design/zh-CN/extension.md)
-- [仓库规则](AGENTS.md)
+- [架构](docs/design/zh-CN/architecture.md)
+- [路标](docs/design/zh-CN/roadmap.md)
+- [新增协议](docs/design/zh-CN/extension.md)
+- [仓库规则](AGENTS.zh-CN.md)
 
 ## 许可
 
