@@ -41,6 +41,7 @@ HTTP、TLS、鉴权、连接池、重试、路由、计量、会话管理。没�
 - `docs/design/architecture.md`：边界与分层
 - `docs/design/roadmap.md`：分期与里程碑
 - `docs/design/extension.md`：新增一个协议的步骤
+- `AGENTS.md`：本仓库的工作规则与设计哲学，改动前先读
 
 ## 许可
 
