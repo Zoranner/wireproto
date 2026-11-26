@@ -173,6 +173,151 @@ pub struct Request {
     /// 已废弃的函数调用选择，原样保留。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub function_call: Option<Value>,
+    /// 音频输出参数，`modalities` 含 `audio` 时必填。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio: Option<AudioParam>,
+    /// 已废弃的函数列表。官方建议改用 `tools`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub functions: Option<Vec<FunctionDefinition>>,
+    /// 内容审核配置。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moderation: Option<ModerationConfig>,
+    /// 预测输出的静态内容。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prediction: Option<Prediction>,
+    /// 提示缓存选项。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_cache_options: Option<PromptCacheOptions>,
+    /// 提示缓存保留策略。官方标记为 deprecated，改用 `prompt_cache_options.ttl`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_cache_retention: Option<String>,
+    /// 联网搜索选项。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_search_options: Option<WebSearchOptions>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 音频输出参数。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AudioParam {
+    /// 输出格式：`wav`、`aac`、`mp3`、`flac`、`opus` 或 `pcm16`。
+    pub format: String,
+    /// 音色：内置名称字符串，或 `{ "id": "voice_xxx" }` 形式的自定义音色对象。
+    pub voice: Value,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 预测输出的静态内容。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Prediction {
+    /// 内容类型，当前只有 `content`。
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// 预测内容：字符串或文本片段数组。
+    pub content: Content,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 提示缓存选项。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PromptCacheOptions {
+    /// `implicit` 或 `explicit`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    /// 缓存断点的最短存活时间，当前只有 `30m`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<String>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 内容审核配置。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModerationConfig {
+    /// 审核模型。
+    pub model: String,
+    /// 输入与输出分别使用的策略。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<ModerationPolicy>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 审核策略。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModerationPolicy {
+    /// 输入内容的策略。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<ModerationMode>,
+    /// 输出内容的策略。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<ModerationMode>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 单侧审核策略的模式。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModerationMode {
+    /// `score` 或 `block`。
+    pub mode: String,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 联网搜索选项。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WebSearchOptions {
+    /// 搜索占用的上下文规模：`low`、`medium` 或 `high`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_context_size: Option<String>,
+    /// 用户的大致位置。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_location: Option<WebSearchUserLocation>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 搜索用的用户位置。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WebSearchUserLocation {
+    /// 位置类型，当前只有 `approximate`。
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// 近似位置。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approximate: Option<WebSearchApproximate>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 近似位置。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WebSearchApproximate {
+    /// 城市。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    /// 两位 ISO 国家码。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    /// 地区。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    /// IANA 时区。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timezone: Option<String>,
     /// 未建模的字段，原样保留。
     #[serde(flatten)]
     pub extra: Map<String, Value>,

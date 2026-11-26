@@ -41,6 +41,13 @@ fn minimal_request() -> Request {
         safety_identifier: None,
         user: None,
         function_call: None,
+        audio: None,
+        functions: None,
+        moderation: None,
+        prediction: None,
+        prompt_cache_options: None,
+        prompt_cache_retention: None,
+        web_search_options: None,
         extra: Map::new(),
     }
 }
@@ -80,6 +87,46 @@ fn decodes_typed_fields() {
             .as_ref()
             .map(|format| format.kind.as_str()),
         Some(RESPONSE_FORMAT_JSON_SCHEMA)
+    );
+    assert_eq!(
+        request.audio.as_ref().map(|audio| audio.format.as_str()),
+        Some("wav")
+    );
+    let functions = request.functions.as_ref().expect("functions present");
+    assert_eq!(functions[0].name, "legacy_lookup");
+    assert!(functions[0].parameters.is_some());
+    assert_eq!(
+        request
+            .prediction
+            .as_ref()
+            .map(|prediction| &prediction.content),
+        Some(&Content::Text("The quick brown fox".to_owned()))
+    );
+    assert_eq!(
+        request
+            .moderation
+            .as_ref()
+            .and_then(|moderation| moderation.policy.as_ref())
+            .and_then(|policy| policy.output.as_ref())
+            .map(|mode| mode.mode.as_str()),
+        Some("block")
+    );
+    assert_eq!(
+        request
+            .prompt_cache_options
+            .as_ref()
+            .and_then(|options| options.mode.as_deref()),
+        Some("explicit")
+    );
+    assert_eq!(request.prompt_cache_retention.as_deref(), Some("24h"));
+    assert_eq!(
+        request
+            .web_search_options
+            .as_ref()
+            .and_then(|options| options.user_location.as_ref())
+            .and_then(|location| location.approximate.as_ref())
+            .and_then(|approximate| approximate.city.as_deref()),
+        Some("San Francisco")
     );
 }
 

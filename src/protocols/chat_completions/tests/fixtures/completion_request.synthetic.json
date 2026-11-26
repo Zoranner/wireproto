@@ -109,5 +109,50 @@
   "prompt_cache_key": "cache-1",
   "safety_identifier": "user-hash",
   "user": "user-42",
+  "audio": {
+    "format": "wav",
+    "voice": "alloy"
+  },
+  "functions": [
+    {
+      "name": "legacy_lookup",
+      "description": "Legacy",
+      "parameters": {
+        "type": "object"
+      }
+    }
+  ],
+  "moderation": {
+    "model": "omni-moderation-latest",
+    "policy": {
+      "input": {
+        "mode": "score"
+      },
+      "output": {
+        "mode": "block"
+      }
+    }
+  },
+  "prediction": {
+    "type": "content",
+    "content": "The quick brown fox"
+  },
+  "prompt_cache_options": {
+    "mode": "explicit",
+    "ttl": "30m"
+  },
+  "prompt_cache_retention": "24h",
+  "web_search_options": {
+    "search_context_size": "medium",
+    "user_location": {
+      "type": "approximate",
+      "approximate": {
+        "city": "San Francisco",
+        "country": "US",
+        "region": "California",
+        "timezone": "America/Los_Angeles"
+      }
+    }
+  },
   "reasoning_content": "vendor extension"
 }
