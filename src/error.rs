@@ -1,27 +1,28 @@
-//! codec 级错误。
+//! Codec-level errors.
 //!
-//! 只覆盖结构与规范两层：JSON 编解码失败、规范约束未通过。
-//! 传输错误（连接、超时、HTTP 状态）不在这里，那属于调用方的网络层。
+//! The type covers two layers: JSON encode and decode failures, and failed
+//! specification constraints. Transport errors such as connection failures, timeouts,
+//! and HTTP status codes belong to the caller's network layer.
 
 use std::fmt;
 
-/// codec 级错误。
+/// Codec-level error.
 #[derive(Debug)]
 pub enum Error {
-    /// JSON 解码或编码失败，包括缺字段、类型不符和非 UTF-8 字节。
+    /// JSON decoding or encoding failed, including missing fields, type mismatches, and non-UTF-8 bytes.
     Json(serde_json::Error),
-    /// 规范约束未通过，由协议模块的 `validate()` 返回。
+    /// A specification constraint failed; returned by a protocol module's `validate()`.
     Validation {
-        /// 未通过检查的字段名。
+        /// Field that failed the check.
         field: &'static str,
-        /// 具体的约束说明。
+        /// Constraint that failed.
         message: &'static str,
     },
-    /// 流式文本不是合法 UTF-8。
+    /// Stream text is not valid UTF-8.
     Utf8(std::str::Utf8Error),
 }
 
-/// 本 crate 的 `Result` 别名。
+/// `Result` alias for this crate.
 pub type Result<T> = core::result::Result<T, Error>;
 
 impl fmt::Display for Error {

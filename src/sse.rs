@@ -1,15 +1,19 @@
-//! SSE（`text/event-stream`）分帧的增量解码与编码。
+//! Incremental SSE (`text/event-stream`) framing.
 //!
-//! 规则按 WHATWG HTML Standard 9.2.5「Parsing an event stream」与
-//! 9.2.6「Interpreting an event stream」实现（2026-11-26 读取）：
+//! The rules follow WHATWG HTML Standard 9.2.5 "Parsing an event stream" and 9.2.6
+//! "Interpreting an event stream", read on 2026-11-26:
 //!
-//! - 只剥一个行首 BOM；行尾可以是 CRLF、CR 或 LF
-//! - 冒号开头的行是注释；字段名与值在第一个冒号处切开，值前的单个空格去掉
-//! - `data` 每行追加后带一个 LF；空行派发事件；没有 `data` 的事件不派发
-//! - `id` 含 NUL 时忽略；`retry` 只接受 ASCII 数字；未知字段忽略
-//! - 流结束时未以空行闭合的事件不派发
+//! - one leading BOM is stripped; a line ends with CRLF, CR, or LF
+//! - a line starting with a colon is a comment; the field name and value split at the
+//!   first colon, and one leading space is removed from the value
+//! - each `data` line appends its value plus one LF; a blank line dispatches the event;
+//!   an event without `data` is not dispatched
+//! - an `id` containing NUL is ignored; `retry` accepts ASCII digits only; unknown
+//!   fields are ignored
+//! - an event not closed by a blank line at end of stream is not dispatched
 //!
-//! 本模块不认识任何协议语义，`[DONE]` 之类的终止符由协议模块判断。
+//! The module knows no protocol semantics; terminators such as `[DONE]` belong to the
+//! protocol module.
 
 use std::str;
 
@@ -18,27 +22,27 @@ use crate::frame::Frame;
 
 const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 
-/// 一个已派发的 SSE 事件。
+/// A dispatched SSE event.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Event {
-    /// `event` 字段。缺省时按规范等价于 `message`，这里保留为 `None`。
+    /// The `event` field. When absent the specification treats it as `message`; it stays `None` here.
     pub event: Option<String>,
-    /// `data` 字段，多行用 LF 连接，不含结尾的 LF。
+    /// The `data` field. Multiple lines are joined with LF, without the trailing LF.
     pub data: String,
-    /// 最近一次 `id` 字段的值，跨事件保持。
+    /// The most recent `id` value, kept across events.
     pub id: Option<String>,
-    /// 最近一次 `retry` 字段的值，属于流级设置，随事件带出。
+    /// The most recent `retry` value. It is a stream-level setting carried with each event.
     pub retry: Option<u64>,
 }
 
 impl Event {
-    /// 把事件正文包装成文本帧。
+    /// Wraps the event payload in a text frame.
     pub fn into_frame(self) -> Frame {
         Frame::Text(self.data)
     }
 }
 
-/// 增量 SSE 解码器。
+/// Incremental SSE decoder.
 #[derive(Debug, Default)]
 pub struct Decoder {
     buffer: Vec<u8>,
@@ -50,14 +54,14 @@ pub struct Decoder {
 }
 
 impl Decoder {
-    /// 创建解码器。
+    /// Creates a decoder.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// 喂入一段字节，返回本次可以派发的事件。
+    /// Feeds bytes and returns the events that can be dispatched now.
     ///
-    /// 事件边界不必与传入片段对齐，任意切片都能正确分帧。
+    /// Event boundaries need not align with the chunk; any slice boundary frames correctly.
     pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<Event>> {
         self.buffer.extend_from_slice(chunk);
         self.strip_bom();
@@ -71,7 +75,7 @@ impl Decoder {
         Ok(events)
     }
 
-    /// 流结束。未以空行闭合的事件按规范丢弃。
+    /// Ends the stream. Events not closed by a blank line are discarded, as the specification requires.
     pub fn finish(&mut self) -> Result<Vec<Event>> {
         self.strip_bom();
 
@@ -179,7 +183,7 @@ impl Decoder {
     }
 }
 
-/// 把事件编码成 SSE 文本。
+/// Encodes an event as SSE text.
 pub fn encode(event: &Event) -> String {
     let mut out = String::new();
     if let Some(name) = &event.event {
