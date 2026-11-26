@@ -20,6 +20,16 @@ Messages、Gemini、语音与实时语音尚未实现；`/images/edits`、multip
 | `responses` | `POST /responses` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
 | `openai_images` | `POST /images/generations` | 请求解码、响应编码 | 请求编码、响应解码 | 是（partial image 事件） |
 
+## 验证状态
+
+| 协议 | 证据 |
+|:---|:---|
+| `responses` | 官方类型定义 + prelay 生产流量验证 |
+| `chat_completions` | 官方类型定义 + synthetic fixture，无生产使用 |
+| `openai_images` | 官方类型定义 + synthetic fixture，无生产使用 |
+
+「官方类型定义」指按 OpenAPI spec 生成的 `openai-python` 类型逐字段核对，读取日期记在对应模块的文档注释里。synthetic fixture 只能证明编码解码自洽，不能证明与真实上游一致；没有真实报文的协议不能当作已验证。
+
 ## 不含
 
 HTTP、TLS、鉴权、连接池、重试、路由、计量、会话管理。没有 `Provider` 枚举，没有默认 `base_url`，没有 canonical request/event，不做跨协议转换。这些属于传输层和网关，见 `docs/design/architecture.md`。
