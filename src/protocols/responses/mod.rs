@@ -81,7 +81,7 @@ pub struct Request {
     pub previous_response_id: Option<String>,
     /// 可用工具。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<Value>>,
+    pub tools: Option<Vec<Tool>>,
     /// 工具选择策略。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<Value>,
@@ -205,6 +205,31 @@ pub struct InputPart {
     pub extra: Map<String, Value>,
 }
 
+/// 一个工具定义。官方工具有 function、custom、web_search、mcp、shell 等十几种，
+/// 这里只把 function 的常用字段单独建模，其余字段和其余工具类型都进 `extra`，
+/// 所以任何工具对象都能原样解码，不会因为不认识某个工具类型而拒绝整条请求。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tool {
+    /// 工具类型，常见取值 `function`。
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// 函数名，function 工具使用。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// 函数说明。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// JSON Schema 形式的参数定义。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<Value>,
+    /// 是否严格按 schema 校验。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict: Option<bool>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
 /// `/responses` 的响应体。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
@@ -255,7 +280,7 @@ pub struct Response {
     pub tool_choice: Option<Value>,
     /// 工具列表回显。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<Value>>,
+    pub tools: Option<Vec<Tool>>,
     /// 核采样阈值回显。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f64>,

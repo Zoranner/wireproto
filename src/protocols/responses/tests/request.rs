@@ -19,6 +19,11 @@ fn decodes_typed_fields() {
     assert_eq!(request.previous_response_id.as_deref(), Some("resp_0"));
     assert_eq!(request.truncation.as_deref(), Some("auto"));
     assert_eq!(request.background, Some(false));
+    let tools = request.tools.as_ref().expect("tools present");
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0].kind, "function");
+    assert_eq!(tools[0].name.as_deref(), Some("lookup"));
+    assert!(tools[0].parameters.is_some());
 }
 
 #[test]
