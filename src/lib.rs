@@ -10,6 +10,8 @@
 //! 依赖方向只有一条：协议模块依赖 crate 级错误类型，协议模块之间互不引用。
 
 pub mod error;
+pub mod frame;
 pub mod protocols;
+pub mod sse;
 
 pub use crate::error::{Error, Result};

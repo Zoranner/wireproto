@@ -17,6 +17,8 @@ pub enum Error {
         /// 具体的约束说明。
         message: &'static str,
     },
+    /// 流式文本不是合法 UTF-8。
+    Utf8(std::str::Utf8Error),
 }
 
 /// 本 crate 的 `Result` 别名。
@@ -29,6 +31,7 @@ impl fmt::Display for Error {
             Self::Validation { field, message } => {
                 write!(formatter, "validation failed for `{field}`: {message}")
             }
+            Self::Utf8(error) => write!(formatter, "utf-8 decoding error: {error}"),
         }
     }
 }
@@ -37,7 +40,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Json(error) => Some(error),
-            Self::Validation { .. } => None,
+            Self::Validation { .. } | Self::Utf8(_) => None,
         }
     }
 }
