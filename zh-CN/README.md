@@ -4,7 +4,7 @@
 
 [English](../README.md) | 中文
 
-`wireproto` 把 LLM API 的 JSON 与 SSE 报文转成类型化的 Rust 值，再转回字节。客户端与服务端共用同一套协议原生类型，每个协议保留自己的字段名与语义，你手里已有的字节可以直接交给它。
+`wireproto` 解码和编码 LLM API 的 JSON 与 SSE 报文。每个协议保留自己的字段名与语义，客户端与服务端使用同一套类型。
 
 ## 特性
 

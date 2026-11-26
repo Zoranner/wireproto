@@ -16,7 +16,7 @@
 
 ### 协议原生
 
-每个协议保留自己的字段名与语义。canonical 模型与跨协议转换由调用方承担；`provider-relay` 的 `InternalRequest` 映射属于它的 `codec/bridge/`。
+每个协议保留自己的字段名与语义。canonical 模型与跨协议转换由调用方承担，映射层建在库外。
 
 ### 宽容解码，显式校验
 

@@ -16,7 +16,7 @@ The crate maps bytes to types and back. The public API stays typed; `serde_json:
 
 ### Protocol-native
 
-Each protocol keeps its own field names and semantics. Canonical models and cross-protocol conversion live in the consumer; the `InternalRequest` mapping in `provider-relay` belongs to its `codec/bridge/`.
+Each protocol keeps its own field names and semantics. Canonical models and cross-protocol conversion live in the consumer, which builds that mapping layer outside this crate.
 
 ### Tolerant decode, explicit validation
 

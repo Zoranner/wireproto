@@ -4,11 +4,7 @@
 
 ## 第一阶段范围
 
-按 `provider-relay` 现有的协议面确定，不按「市面上常用」确定。
-
-事实依据：`prelay-protocol` 的 `ProviderProtocol` 只有 `ChatCompletions`、`Responses`、`ImagesGenerations` 三个值；`prelay-server` 的入站目录是 `inbound/v1/{chat, responses, images, models}`，没有 `messages`。
-
-因此第一阶段做三个协议，每个都要双向：入站解码 + 出站编码。
+第一阶段覆盖 OpenAI 兼容网关最常交换的三类协议：chat completions、responses 与图像生成。每个协议双向：入站解码与出站编码。
 
 | 模块 | 入站 | 出站 |
 |:---|:---|:---|
@@ -16,11 +12,11 @@
 | `responses` | 解析 `/v1/responses` 请求，编码响应与事件流 | 同上 |
 | `openai_images` | 解析 `/v1/images/*` 请求，编码结果 | 同上 |
 
-`messages`、`gemini`、语音、实时语音不在第一阶段：它们不在 prelay 的协议面上，提前做只会推迟可用时间。
+`messages`、`gemini`、语音与实时语音在后续阶段。
 
 ## 里程碑
 
-### M0 骨架与模板
+### 骨架与模板
 
 交付：
 
@@ -35,7 +31,7 @@
 
 完成标志：三条 CI 全绿；round-trip 与未知字段保留用例通过；新增协议的步骤可照着走通。
 
-### M1 chat_completions
+### chat_completions
 
 交付：消息与内容片段（文本、图像、音频、文件）、工具定义与 `tool_calls`、采样参数、`extra`、SSE 双向编解码、`delta` 与工具调用累加器、错误体、头常量。
 
@@ -43,24 +39,24 @@
 
 完成标志：fixture round-trip 通过；同一份 SSE 转录按 1 字节切片喂入，事件序列与整体喂入一致；非法 JSON、缺必填字段、未知枚举值各自落到预期错误。
 
-### M2 responses
+### responses
 
 交付：input items、output items、工具调用、推理项、事件流、错误体。
 
-这一阶段把与 `chat_completions` 共用的 `body` 抽出来（图像 multipart 与音频二进制是后续消费者，但 responses 的请求体形态已经足够验证 `Json` 分支）。
+这一阶段引入共享模块 `body`。
 
-完成标志：同 M1；另加与 prelay 现有 fixture 的结构等价断言。
+完成标志：同上；另加与真实报文 fixture 的结构等价断言。
 
 规范版本在开工前 pin 住，并写进模块文档；规范演进时以新版本号新增，不原地改语义。
 
-### M3 prelay 迁移与对拍
+### 消费方接入
 
-交付：`provider-relay` 依赖 `wireproto`，删除 `codec/providers/{chat_completions,responses}` 与图像 codec；保留 `codec/bridge/*`、能力矩阵、路由、鉴权与计量。
+交付：网关依赖 `wireproto`，删除自身针对已支持协议的本地 codec，保留路由、鉴权、计量与自有的请求模型。
 
 完成标志：
 
 - 同一批 fixture 喂两套实现，解码结构、编码字节、SSE 事件序列一致
-- `provider-relay` 现有测试全绿
+- 消费方测试全绿
 - 删除本地实现后没有残留引用
 
 ## 后续阶段

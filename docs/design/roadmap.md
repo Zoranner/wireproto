@@ -4,11 +4,7 @@ English | [中文](zh-CN/roadmap.md)
 
 ## First stage
 
-Scope follows the protocol surface `provider-relay` already has.
-
-Evidence: `prelay-protocol`'s `ProviderProtocol` has `ChatCompletions`, `Responses`, and `ImagesGenerations`; `prelay-server`'s inbound tree is `inbound/v1/{chat, responses, images, models}` with no `messages`.
-
-The first stage therefore covers three protocols, each in both directions.
+The first stage covers the three protocol families that OpenAI-compatible gateways exchange most often: chat completions, responses, and image generation. Each ships in both directions.
 
 | module | inbound | outbound |
 |:---|:---|:---|
@@ -16,7 +12,7 @@ The first stage therefore covers three protocols, each in both directions.
 | `responses` | decode `/v1/responses` requests, encode responses and event streams | the same in reverse |
 | `openai_images` | decode `/v1/images/*` requests, encode results | the same in reverse |
 
-`messages`, `gemini`, audio, and realtime sit outside prelay's current protocol surface, so they follow later.
+Later stages add Anthropic Messages, Gemini, audio, and realtime.
 
 ## Milestones
 
@@ -46,17 +42,17 @@ Done when fixture round-trips pass, a one-byte feed of the same transcript match
 
 Deliverables: input items, output items, tool calls, reasoning items, event streams, and error bodies.
 
-This stage extracts the `body` shared module, since the request body shape is validated by responses and by the image and audio work that follows.
+This stage introduces the `body` shared module.
 
-Done when the same criteria hold, plus structural equivalence against the fixtures `provider-relay` already uses.
+Done when the same criteria hold, plus structural equivalence against captured traffic fixtures.
 
 The specification version is pinned before work starts and recorded in the module docs; a later specification version arrives as a new version number rather than an in-place semantic change.
 
-### prelay migration
+### Consumer adoption
 
-Deliverables: `provider-relay` depends on `wireproto`, and `codec/providers/{chat_completions,responses}` plus the image codec are removed. `codec/bridge/*`, the capability matrix, routing, authentication, and metering stay.
+Deliverables: a gateway depends on `wireproto` and removes its local codecs for the supported protocols, while routing, authentication, metering, and its own request model stay in place.
 
-Done when the same fixtures fed to both implementations agree on decoded structures, encoded bytes, and event sequences, the `provider-relay` test suite passes, and the local implementations leave no references behind.
+Done when the same fixtures fed to both implementations agree on decoded structures, encoded bytes, and event sequences, the consumer test suite passes, and the local implementations leave no references behind.
 
 ## Later stages
 
