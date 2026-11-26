@@ -1,62 +1,108 @@
 # wireproto
 
-LLM wire protocol codecs — client and server, no I/O.
+Wire-protocol codecs for LLM APIs: bytes in, bytes out, no I/O.
 
-面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，客户端与服务端共用同一套协议原生类型。不做网络层，不管报文怎么送达。
+`wireproto` decodes and encodes the wire formats used by AI model APIs so that clients and servers share one set of protocol-native types. Callers hand it a request body or a response stream and get typed structures back; sending, authenticating, and routing stay with the caller.
 
-## 状态
+## Scope
 
-已实现 `chat_completions`、`responses` 与 `openai_images`。共享层有 `sse` 分帧与 `frame` 帧抽象。
+The crate owns one layer:
 
-`responses` 只建模稳定核心（消息、函数调用、推理项、用量、错误体），shell、mcp、apply_patch 等条目按未建模字段双向保留。
+- byte-level decoding and encoding for each supported protocol
+- protocol-native request, response, event, and error types
+- incremental SSE framing
+- documented-constraint checks behind `validate()`
 
-Messages、Gemini、语音与实时语音尚未实现；`/images/edits`、multipart 请求体也不在已实现范围内。分期见 `docs/design/roadmap.md`。
+HTTP, TLS, authentication, routing, retries, metering, and session state belong to the transport layer and to the gateway that embeds this crate. A gateway that needs a canonical model builds its mapping layer on top of these types.
 
-## 能力表
+## Installation
 
-| 协议 | 端点 | 入站 | 出站 | 流式 |
+```text
+cargo add wireproto
+```
+
+## Protocols
+
+| Protocol | Endpoint | Inbound | Outbound | Streaming |
 |:---|:---|:---|:---|:---|
-| `chat_completions` | `POST /chat/completions` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
-| `responses` | `POST /responses` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
-| `openai_images` | `POST /images/generations` | 请求解码、响应编码 | 请求编码、响应解码 | 是（partial image 事件） |
+| `chat_completions` | `POST /chat/completions` | request decode, response encode | request encode, response decode | SSE |
+| `responses` | `POST /responses` | request decode, response encode | request encode, response decode | SSE |
+| `openai_images` | `POST /images/generations` | request decode, response encode | request encode, response decode | SSE (partial images) |
 
-## 验证状态
+Shared layers: `sse` for incremental event-stream framing and `frame` for text and binary frames.
 
-| 协议 | 证据 |
+`responses` models the stable core: messages, function calls, reasoning items, usage, and error bodies. Entries such as shell, MCP, and apply_patch calls are preserved through the `extra` maps.
+
+The [roadmap](docs/design/roadmap.md) covers the next protocols: Anthropic Messages, Gemini, audio, realtime, `/images/edits`, and multipart bodies.
+
+## Usage
+
+Decode a request and apply the documented constraints:
+
+```rust
+use wireproto::protocols::chat_completions::{Request, validate};
+
+let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
+let request = Request::from_slice(body)?;
+validate(&request)?;
+```
+
+Consume a streamed response:
+
+```rust
+use wireproto::protocols::chat_completions::{StreamAccumulator, StreamEvent};
+use wireproto::sse;
+
+let mut decoder = sse::Decoder::new();
+let mut accumulator = StreamAccumulator::new();
+for event in decoder.push(chunk)? {
+    accumulator.push(&StreamEvent::from_event(&event)?);
+}
+let assembled = accumulator.finish();
+```
+
+Types derive serde directly, so any JSON library works:
+
+```rust
+let request: wireproto::protocols::chat_completions::Request =
+    serde_json::from_value(value)?;
+```
+
+## Design principles
+
+- **Bytes are the contract.** The crate maps bytes to protocol-native types and back. The public API is typed; `serde_json::Value` stays a caller-side intermediate representation, apart from the `extra` maps.
+- **Protocol-native.** Each protocol keeps its own field names and semantics; canonical models and cross-protocol conversion stay outside the crate.
+- **Tolerant decode, explicit validation.** Decoding only enforces structure. Documented constraints live in `validate()`. Unknown fields are preserved in both directions, and known enumerations are `String` plus constants so that new specification values never break decoding.
+- **Shared code needs two consumers.** A capability moves into `sse`, `frame`, or `body` only when a second protocol needs it.
+- **Minimal dependencies.** `serde` and `serde_json` only.
+
+## Validation status
+
+| Protocol | Evidence |
 |:---|:---|
-| `responses` | 官方类型定义 + prelay 生产流量验证 |
-| `chat_completions` | 官方类型定义 + synthetic fixture，无生产使用 |
-| `openai_images` | 官方类型定义 + synthetic fixture，无生产使用 |
+| `responses` | Official type definitions plus production traffic through `provider-relay` |
+| `chat_completions` | Official type definitions plus synthetic fixtures, no production traffic yet |
+| `openai_images` | Official type definitions plus synthetic fixtures, no production traffic yet |
 
-「官方类型定义」指按 OpenAPI spec 生成的 `openai-python` 类型逐字段核对，读取日期记在对应模块的文档注释里。synthetic fixture 只能证明编码解码自洽，不能证明与真实上游一致；没有真实报文的协议不能当作已验证。
+Official type definitions are checked field by field against the `openai-python` types generated from the OpenAPI specification. Synthetic fixtures prove the codec is self-consistent; they do not prove agreement with a live upstream.
 
-## 不含
+## Fixtures
 
-HTTP、TLS、鉴权、连接池、重试、路由、计量、会话管理。没有 `Provider` 枚举，没有默认 `base_url`，没有 canonical request/event，不做跨协议转换。这些属于传输层和网关，见 `docs/design/architecture.md`。
+Files under `src/protocols/*/tests/fixtures/` are either captured traffic or documentation-derived samples. Documentation-derived samples carry a `.synthetic` marker; replace them with captured traffic when it becomes available.
 
-## 数据模型
+## Releases
 
-- 所有类型直接 derive serde，调用方可以用任意 JSON 库。
-- 请求、响应、错误体都带 `#[serde(flatten)] extra`，未知字段两个方向都保留。
-- 已知枚举取值给 `pub const`，字段类型保持 `String`，规范新增取值不会导致反序列化失败。
-- `from_slice` 只保证结构正确，规范约束走显式 `validate()`。
-- 内联图像数据保持 base64 字符串，库不解码。
+Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: format, clippy, and tests first, then a check that the tag version matches `Cargo.toml`, then a publish to crates.io. The repository has no always-on CI; checks run as part of the release.
 
-## 测试 fixture
+## Documentation
 
-`src/protocols/*/tests/fixtures/*.synthetic.json` 全部是按官方文档构造的样例，不是真实抓包。拿到真实报文后逐个替换，并去掉 `.synthetic` 后缀。
+- [Design boundaries](docs/design/architecture.md)
+- [Roadmap](docs/design/roadmap.md)
+- [Adding a protocol](docs/design/extension.md)
+- [Repository rules](AGENTS.md)
 
-## 发布
+Chinese editions live next to the English sources: [README](README.zh-CN.md), [repository rules](AGENTS.zh-CN.md), and `*.zh-CN.md` for each design document.
 
-打 `vX.Y.Z` 标签推送即触发 `.github/workflows/release.yml`：先跑 fmt、clippy、test，再校验标签版本与 `Cargo.toml` 版本一致，最后发布到 crates.io。仓库没有常驻 CI，检查只在发布时执行。
-
-## 文档
-
-- `docs/design/architecture.md`：边界与分层
-- `docs/design/roadmap.md`：分期与里程碑
-- `docs/design/extension.md`：新增一个协议的步骤
-- `AGENTS.md`：本仓库的工作规则与设计哲学，改动前先读
-
-## 许可
+## License
 
 MIT
