@@ -18,7 +18,7 @@ Messages、Gemini、语音与实时语音尚未实现；`/images/edits`、multip
 |:---|:---|:---|:---|:---|
 | `chat_completions` | `POST /chat/completions` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
 | `responses` | `POST /responses` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
-| `openai_images` | `POST /images/generations` | 请求解码、响应编码 | 请求编码、响应解码 | 否 |
+| `openai_images` | `POST /images/generations` | 请求解码、响应编码 | 请求编码、响应解码 | 是（partial image 事件） |
 
 ## 不含
 

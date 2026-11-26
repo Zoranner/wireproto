@@ -25,8 +25,10 @@ use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 
+mod stream;
 mod validate;
 
+pub use stream::{EVENT_COMPLETED, EVENT_PARTIAL_IMAGE, StreamEvent};
 pub use validate::validate;
 
 /// `POST /images/generations`
@@ -90,6 +92,12 @@ pub struct GenerationRequest {
     /// 终端用户标识。官方标记为 deprecated，被 `safety_identifier` 取代。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
+    /// 是否返回事件流。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<bool>,
+    /// 流式返回的中间图数量，官方取值 0..=3。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partial_images: Option<u32>,
     /// 未建模的字段，原样保留。
     #[serde(flatten)]
     pub extra: Map<String, Value>,

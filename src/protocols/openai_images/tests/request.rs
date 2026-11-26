@@ -21,6 +21,8 @@ fn minimal_request() -> GenerationRequest {
         style: None,
         response_format: None,
         user: None,
+        stream: None,
+        partial_images: None,
         extra: Map::new(),
     }
 }
@@ -53,6 +55,8 @@ fn decodes_typed_fields() {
         Some(RESPONSE_FORMAT_B64_JSON)
     );
     assert_eq!(request.user.as_deref(), Some("user-42"));
+    assert_eq!(request.stream, Some(true));
+    assert_eq!(request.partial_images, Some(1));
 }
 
 #[test]

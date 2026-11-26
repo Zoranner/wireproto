@@ -7,6 +7,8 @@
   "style": "vivid",
   "response_format": "b64_json",
   "user": "user-42",
+  "stream": true,
+  "partial_images": 1,
   "background": "opaque",
   "output_format": "png",
   "moderation": "auto"
