@@ -1,0 +1,13 @@
+{
+  "prompt": "a red fox sleeping in fresh snow, watercolor",
+  "model": "gpt-image-2",
+  "n": 2,
+  "size": "1024x1024",
+  "quality": "high",
+  "style": "vivid",
+  "response_format": "b64_json",
+  "user": "user-42",
+  "background": "opaque",
+  "output_format": "png",
+  "moderation": "auto"
+}

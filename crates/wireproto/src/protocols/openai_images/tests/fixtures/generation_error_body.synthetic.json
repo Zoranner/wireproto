@@ -1,0 +1,12 @@
+{
+  "error": {
+    "message": "Billing hard limit has been reached",
+    "type": "insufficient_quota",
+    "param": "n",
+    "code": "insufficient_quota",
+    "misalignment": {
+      "detailed_explanation": "Request blocked by the provider safety review",
+      "error_type": "potentially_unintended_data_transfer"
+    }
+  }
+}

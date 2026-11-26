@@ -1,0 +1,43 @@
+# wireproto
+
+LLM wire protocol codecs — client and server, no I/O.
+
+面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，客户端与服务端共用同一套协议原生类型。不做网络层，不管报文怎么送达。
+
+## 状态
+
+M0。只实现 `openai_images` 的 `POST /images/generations`：JSON 请求、JSON 响应、错误体，以及 fixture 驱动测试。
+
+流式、multipart、`/images/edits`、`messages`、`gemini`、语音与实时语音都不在 M0。分期见 `docs/design/roadmap.md`。
+
+## 能力表
+
+| 协议 | 端点 | 入站 | 出站 | 流式 |
+|:---|:---|:---|:---|:---|
+| `openai_images` | `POST /images/generations` | 请求解码、响应编码 | 请求编码、响应解码 | 否 |
+
+## 不含
+
+HTTP、TLS、鉴权、连接池、重试、路由、计量、会话管理。没有 `Provider` 枚举，没有默认 `base_url`，没有 canonical request/event，不做跨协议转换。这些属于传输层和网关，见 `docs/design/architecture.md`。
+
+## 数据模型
+
+- 所有类型直接 derive serde，调用方可以用任意 JSON 库。
+- 请求、响应、错误体都带 `#[serde(flatten)] extra`，未知字段两个方向都保留。
+- 已知枚举取值给 `pub const`，字段类型保持 `String`，规范新增取值不会导致反序列化失败。
+- `from_slice` 只保证结构正确，规范约束走显式 `validate()`。
+- 内联图像数据保持 base64 字符串，库不解码。
+
+## 测试 fixture
+
+`crates/wireproto/src/protocols/openai_images/tests/fixtures/*.synthetic.json` 全部是按官方文档构造的样例，不是真实抓包。拿到真实报文后逐个替换，并去掉 `.synthetic` 后缀。
+
+## 文档
+
+- `docs/design/architecture.md`：边界与分层
+- `docs/design/roadmap.md`：分期与里程碑
+- `docs/design/extension.md`：新增一个协议的步骤
+
+## 许可
+
+MIT
