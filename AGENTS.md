@@ -1,7 +1,5 @@
 # wireproto repository rules
 
-English | [中文](AGENTS.zh-CN.md)
-
 This file is the standing rule set for the repository. Read it before changing code, documentation, tests, or dependencies, then read `docs/design/architecture.md` for boundaries and layering and `docs/design/roadmap.md` for scope and sequencing. When the three disagree, stop and report instead of choosing a direction.
 
 ## Positioning
