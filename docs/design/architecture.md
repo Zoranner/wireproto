@@ -2,20 +2,9 @@
 
 English | [中文](zh-CN/architecture.md)
 
-## Positioning
+## Position
 
-Wire-protocol codec library for AI model APIs. One set of protocol-native types serves clients and servers; the crate owns message bytes and leaves delivery to the caller.
-
-## Scope
-
-The crate owns:
-
-- protocol-native request, response, event, and error types
-- byte-level encode and decode for each supported protocol
-- incremental SSE framing
-- documented-constraint checks behind `validate()`
-
-Clients, endpoints, authentication, routing, retries, metering, and session state belong to the embedding SDK or gateway. A consumer that needs a canonical model builds its own mapping layer on top of these types.
+Wire-protocol codec library for AI model APIs. The crate owns message bytes; the caller owns delivery.
 
 ## Layering
 
@@ -60,12 +49,6 @@ Public entry names stay consistent: `Request`, `Response`, `StreamEvent`, `Error
 - **Decoding checks structure, not rules.** `from_slice` guarantees structure only; specification constraints live in `validate()`, so a gateway can accept a message first and judge it later.
 - **base64 stays a string.** Inline image and audio payloads stay base64 strings.
 
-## Naming and publishing
-
-Crate name `wireproto`, repository `Zoranner/wireproto`, first version `0.1.0`.
-
-Transport crates arrive later as sibling repositories: `wireproto-http`, `wireproto-ws`, and `wireproto-axum`, each depending on `wireproto`. They move bytes, carry no protocol semantics, and hold no vendor endpoint or auth preset.
-
 ## Boundaries
 
-The crate ends at the byte layer. Transport and connection pools, retries and backoff, vendor catalogs, capability matrices, default endpoints, cross-protocol conversion, embeddings, reranking, MCP, A2A, and realtime session state machines belong to the surrounding SDK or gateway. Realtime event encoding and ordering checks stay inside this crate.
+The crate covers protocol-native request, response, event, and error types, byte-level encode and decode for each supported protocol, incremental SSE framing, and the constraint checks behind `validate()`. Transport and connection pools, retries and backoff, authentication, routing, metering, session state, vendor catalogs, capability matrices, default endpoints, canonical models, cross-protocol conversion, embeddings, reranking, MCP, A2A, and realtime session state machines belong to the surrounding SDK or gateway. Realtime event encoding and ordering checks stay inside this crate.
