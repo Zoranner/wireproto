@@ -6,15 +6,18 @@ LLM wire protocol codecs — client and server, no I/O.
 
 ## 状态
 
-已实现 `chat_completions` 与 `openai_images`。共享层有 `sse` 分帧与 `frame` 帧抽象。
+已实现 `chat_completions`、`responses` 与 `openai_images`。共享层有 `sse` 分帧与 `frame` 帧抽象。
 
-`responses`、Messages、Gemini、语音与实时语音尚未实现；`/images/edits`、multipart 请求体也不在已实现范围内。分期见 `docs/design/roadmap.md`。
+`responses` 只建模稳定核心（消息、函数调用、推理项、用量、错误体），shell、mcp、apply_patch 等条目按未建模字段双向保留。
+
+Messages、Gemini、语音与实时语音尚未实现；`/images/edits`、multipart 请求体也不在已实现范围内。分期见 `docs/design/roadmap.md`。
 
 ## 能力表
 
 | 协议 | 端点 | 入站 | 出站 | 流式 |
 |:---|:---|:---|:---|:---|
 | `chat_completions` | `POST /chat/completions` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
+| `responses` | `POST /responses` | 请求解码、响应编码 | 请求编码、响应解码 | 是（SSE） |
 | `openai_images` | `POST /images/generations` | 请求解码、响应编码 | 请求编码、响应解码 | 否 |
 
 ## 不含

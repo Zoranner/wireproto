@@ -9,3 +9,4 @@
 
 pub mod chat_completions;
 pub mod openai_images;
+pub mod responses;
