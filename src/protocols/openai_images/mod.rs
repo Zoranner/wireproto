@@ -66,6 +66,36 @@ pub const RESPONSE_FORMAT_URL: &str = "url";
 /// `response_format`：b64_json。官方标记为 legacy，GPT Image 模型始终返回 base64。
 pub const RESPONSE_FORMAT_B64_JSON: &str = "b64_json";
 
+/// `background`：透明。
+pub const BACKGROUND_TRANSPARENT: &str = "transparent";
+/// `background`：不透明。
+pub const BACKGROUND_OPAQUE: &str = "opaque";
+/// `background`：由模型决定。
+pub const BACKGROUND_AUTO: &str = "auto";
+
+/// `complexity`：低。
+pub const COMPLEXITY_LOW: &str = "low";
+/// `complexity`：中。
+pub const COMPLEXITY_MEDIUM: &str = "medium";
+/// `complexity`：高。
+pub const COMPLEXITY_HIGH: &str = "high";
+
+/// `moderation`：宽松过滤。
+pub const MODERATION_LOW: &str = "low";
+/// `moderation`：默认过滤。
+pub const MODERATION_AUTO: &str = "auto";
+
+/// `output_format`：PNG。
+pub const OUTPUT_FORMAT_PNG: &str = "png";
+/// `output_format`：WebP。
+pub const OUTPUT_FORMAT_WEBP: &str = "webp";
+/// `output_format`：JPEG。
+pub const OUTPUT_FORMAT_JPEG: &str = "jpeg";
+/// `output_format`：GIF。
+pub const OUTPUT_FORMAT_GIF: &str = "gif";
+/// `output_format`：SVG。
+pub const OUTPUT_FORMAT_SVG: &str = "svg";
+
 /// `/images/generations` 的请求体。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GenerationRequest {
@@ -98,6 +128,57 @@ pub struct GenerationRequest {
     /// 流式返回的中间图数量，官方取值 0..=3。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partial_images: Option<u32>,
+    /// 背景设置，取值见 `BACKGROUND_*`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    /// 规划图像时投入的计算量，取值见 `COMPLEXITY_*`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub complexity: Option<String>,
+    /// GIF 输出的帧数，官方取值 2..=16。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_count: Option<u32>,
+    /// GIF 每帧时长，毫秒。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_duration_ms: Option<u32>,
+    /// 内容审核强度，取值见 `MODERATION_*`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moderation: Option<String>,
+    /// WebP 与 JPEG 的压缩率，官方取值 0..=100。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_compression: Option<u32>,
+    /// 输出格式，取值见 `OUTPUT_FORMAT_*`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_format: Option<String>,
+    /// 安全标识。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safety_identifier: Option<String>,
+    /// SVG 输出的模型选择。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub svg: Option<SvgConfig>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// SVG 输出的模型与推理强度配置。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SvgConfig {
+    /// 负责编写 SVG 的模型。
+    pub model: String,
+    /// 推理设置。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<SvgReasoning>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// SVG 编写的推理强度。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SvgReasoning {
+    /// 强度取值，例如 `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
     /// 未建模的字段，原样保留。
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -111,6 +192,55 @@ pub struct GenerationResponse {
     /// 生成的图像。官方定义为可选，缺省时本库不拒绝整条报文。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Vec<ImageData>>,
+    /// 本次生成使用的背景设置。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    /// 本次生成的输出格式。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_format: Option<String>,
+    /// 本次生成使用的质量设置。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<String>,
+    /// 本次生成使用的安全标识。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safety_identifier: Option<String>,
+    /// 本次生成的尺寸。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<String>,
+    /// token 用量。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<ImageUsage>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 图像生成的 token 用量。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ImageUsage {
+    /// 输入 token 数。
+    pub input_tokens: u32,
+    /// 输出 token 数。
+    pub output_tokens: u32,
+    /// 总 token 数。
+    pub total_tokens: u32,
+    /// 输入 token 明细。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_tokens_details: Option<ImageInputTokensDetails>,
+    /// 未建模的字段，原样保留。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// 图像生成的输入 token 明细。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ImageInputTokensDetails {
+    /// 图像 token 数。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_tokens: Option<u32>,
+    /// 文本 token 数。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_tokens: Option<u32>,
     /// 未建模的字段，原样保留。
     #[serde(flatten)]
     pub extra: Map<String, Value>,

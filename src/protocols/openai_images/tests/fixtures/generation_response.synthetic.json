@@ -4,7 +4,7 @@
     {
       "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       "revised_prompt": "A red fox sleeping in fresh snow, watercolor illustration",
-      "output_format": "png"
+      "x_trace": "fixture"
     },
     {
       "url": "https://example.invalid/generated/2.png"

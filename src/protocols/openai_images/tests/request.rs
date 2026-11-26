@@ -23,6 +23,15 @@ fn minimal_request() -> GenerationRequest {
         user: None,
         stream: None,
         partial_images: None,
+        background: None,
+        complexity: None,
+        frame_count: None,
+        frame_duration_ms: None,
+        moderation: None,
+        output_compression: None,
+        output_format: None,
+        safety_identifier: None,
+        svg: None,
         extra: Map::new(),
     }
 }
@@ -57,6 +66,11 @@ fn decodes_typed_fields() {
     assert_eq!(request.user.as_deref(), Some("user-42"));
     assert_eq!(request.stream, Some(true));
     assert_eq!(request.partial_images, Some(1));
+    assert_eq!(request.background.as_deref(), Some("opaque"));
+    assert_eq!(request.complexity.as_deref(), Some("medium"));
+    assert_eq!(request.output_compression, Some(80));
+    assert_eq!(request.output_format.as_deref(), Some("png"));
+    assert_eq!(request.safety_identifier.as_deref(), Some("user-hash"));
 }
 
 #[test]
@@ -64,16 +78,8 @@ fn keeps_unknown_fields() {
     let request = GenerationRequest::from_slice(FULL.as_bytes()).expect("fixture decodes");
 
     assert_eq!(
-        request.extra.get("background").and_then(Value::as_str),
-        Some("opaque")
-    );
-    assert_eq!(
-        request.extra.get("output_format").and_then(Value::as_str),
-        Some("png")
-    );
-    assert_eq!(
-        request.extra.get("moderation").and_then(Value::as_str),
-        Some("auto")
+        request.extra.get("x_trace").and_then(Value::as_str),
+        Some("fixture")
     );
 }
 

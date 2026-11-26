@@ -37,14 +37,14 @@ fn keeps_unknown_fields_at_both_levels() {
     let response = GenerationResponse::from_slice(FULL.as_bytes()).expect("fixture decodes");
     let data = response.data.as_ref().expect("data is present");
 
-    assert!(response.extra.contains_key("usage"));
     assert_eq!(
-        response.extra.get("background").and_then(Value::as_str),
-        Some("opaque")
+        response.usage.as_ref().map(|usage| usage.total_tokens),
+        Some(4172)
     );
+    assert_eq!(response.background.as_deref(), Some("opaque"));
     assert_eq!(
-        data[0].extra.get("output_format").and_then(Value::as_str),
-        Some("png")
+        data[0].extra.get("x_trace").and_then(Value::as_str),
+        Some("fixture")
     );
 }
 
