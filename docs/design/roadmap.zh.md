@@ -31,7 +31,7 @@
 - CI：`cargo fmt --all -- --check`、`cargo clippy --all-targets --all-features -- -D warnings`、`cargo test --all-features`
 - 协议隔离检查：`protocols/<a>` 中出现 `protocols::<b>` 即失败
 
-不做：`sse` / `frame` / `body` 共享模块（此时只有一个消费者，按共享层准入规则不成立）、multipart、`/images/edits`。
+本阶段只做 `openai_images` 的 `/images/generations` JSON 请求与响应。`sse` / `frame` / `body` 共享模块等到第二个消费者出现再引入，multipart 与 `/images/edits` 留到后续阶段。
 
 完成标志：三条 CI 全绿；round-trip 与未知字段保留用例通过；新增协议的步骤可照着走通。
 
@@ -82,15 +82,15 @@
 5. 补三类测试：round-trip、逐字节喂流、拒绝用例
 6. 检查是否出现了「第二个协议也需要」的能力；有才抽到共享层
 
-## 待核实
+## 待确认的问题
 
-以下内容在动手前需要按官方文档确认，不能凭记忆写进类型：
+以下内容在动手前按官方文档确认，确认后再写进类型：
 
 - Gemini 图像与音频输出的具体字段（`responseModalities`、`speechConfig` 等）
 - 实时语音的事件名与帧类型（OpenAI Realtime、Gemini Live 各自版本）
 - `openai_images` 是否支持流式部分图，若支持，事件形状是什么
 - Open Responses 具体采用哪个不可变版本
 
-## 明确的非目标
+## 边界
 
-embedding、rerank、MCP、A2A、厂商抽象、跨协议转换、会话管理、重试策略。
+本库止于协议编解码。embedding、rerank、MCP、A2A、厂商抽象、跨协议转换、会话管理与重试策略由外围 SDK 或网关承担。

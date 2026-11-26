@@ -30,7 +30,7 @@ Deliverables:
 - format, clippy, and test checks in the release flow
 - a protocol-isolation check: an occurrence of `protocols::<b>` inside `protocols/<a>` fails
 
-Excluded at this stage: the `sse`, `frame`, and `body` shared modules (a single consumer makes admission fail), multipart, and `/images/edits`.
+This stage covers only `/images/generations` with a JSON request and response. The `sse`, `frame`, and `body` shared modules arrive with the second consumer, and multipart plus `/images/edits` follow in later stages.
 
 Done when the checks pass, round-trip and unknown-field cases pass, and the documented steps produce a new protocol.
 
