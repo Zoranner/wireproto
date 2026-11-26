@@ -4,7 +4,7 @@
 
 ## 一、收集真实报文
 
-- 成功响应、流式转录、错误体各至少一份，落到 `crates/wireproto/src/protocols/<module>/tests/fixtures/`
+- 成功响应、流式转录、错误体各至少一份，落到 `src/protocols/<module>/tests/fixtures/`
 - 真实抓包的文件不带 `.synthetic` 后缀；按官方文档构造的样例必须带 `.synthetic` 后缀
 - `tests/mod.rs` 顶部和 README 都要标注 fixture 的来源，没有真实报文时不要写「真实响应」
 
