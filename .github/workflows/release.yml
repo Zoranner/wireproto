@@ -86,8 +86,9 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           url="https://crates.io/api/v1/crates/wireproto/${version}"
+          user_agent="wireproto-release/${version} (+https://github.com/Zoranner/wireproto)"
           set +e
-          http_status="$(curl -fsS --retry 3 --retry-delay 2 -o /dev/null -w '%{http_code}' "$url")"
+          http_status="$(curl -fsS --retry 3 --retry-delay 2 -A "$user_agent" -o /dev/null -w '%{http_code}' "$url")"
           curl_status=$?
           set -e
           if [[ "$http_status" == "200" && "$curl_status" -eq 0 ]]; then
