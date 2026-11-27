@@ -1,6 +1,7 @@
-//! `responses` 的 fixture 驱动测试。
+//! Fixture-driven tests for `responses`.
 //!
-//! `fixtures/*.synthetic.*` 全部是**按官方文档构造的样例**，不是真实抓包。
+//! Every `fixtures/*.synthetic.*` file is a **sample built from the official
+//! documentation**, not captured traffic.
 
 mod error_body;
 mod request;

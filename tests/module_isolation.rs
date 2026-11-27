@@ -1,7 +1,7 @@
-//! 协议模块之间的引用隔离检查。
+//! Reference isolation check across protocol modules.
 //!
-//! `docs/design/architecture.md` 规定协议模块互不引用。检查放在 `cargo test` 里，
-//! 新增协议会自动纳入，不需要维护第二条 CI 步骤。
+//! `docs/design/architecture.md` requires protocol modules to stay independent. The
+//! check runs as part of `cargo test`, so a new protocol joins it automatically.
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! `/images/generations` 请求的解码、编码与校验。
+//! Decoding, encoding, and validation of the `/images/generations` request.
 
 use serde_json::{Map, Value, json};
 

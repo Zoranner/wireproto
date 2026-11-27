@@ -1,4 +1,4 @@
-//! 事件流解码与累加器。
+//! Event stream decoding and the accumulator.
 
 use crate::protocols::chat_completions::{StreamAccumulator, StreamEvent};
 use crate::sse;

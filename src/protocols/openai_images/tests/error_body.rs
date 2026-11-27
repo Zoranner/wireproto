@@ -1,4 +1,4 @@
-//! OpenAI 风格错误体的解码与编码。
+//! Decoding and encoding of the OpenAI error body.
 
 use serde_json::{Value, json};
 

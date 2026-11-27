@@ -1,4 +1,4 @@
-//! 非流式响应的解码与编码。
+//! Non-streaming response decoding and encoding.
 
 use serde_json::{Value, json};
 

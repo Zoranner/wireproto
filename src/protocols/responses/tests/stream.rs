@@ -1,4 +1,4 @@
-//! 事件流解码。
+//! Event stream decoding.
 
 use crate::protocols::responses::{
     EVENT_COMPLETED, EVENT_OUTPUT_TEXT_DELTA, EVENT_OUTPUT_TEXT_DONE, StreamEvent,

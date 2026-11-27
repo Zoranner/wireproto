@@ -1,4 +1,4 @@
-//! 错误体的解码与编码。
+//! Error body decoding and encoding.
 
 use serde_json::Value;
 

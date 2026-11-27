@@ -1,4 +1,4 @@
-//! 响应的解码与编码。
+//! Response decoding and encoding.
 
 use serde_json::Value;
 

@@ -1,4 +1,4 @@
-//! `/images/generations` 响应的解码与编码。
+//! Decoding and encoding of the `/images/generations` response.
 
 use serde_json::{Value, json};
 

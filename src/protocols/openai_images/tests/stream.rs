@@ -1,4 +1,4 @@
-//! 图像生成事件流的解码。
+//! Image generation event stream decoding.
 
 use crate::protocols::openai_images::{EVENT_COMPLETED, EVENT_PARTIAL_IMAGE, StreamEvent};
 use crate::sse;

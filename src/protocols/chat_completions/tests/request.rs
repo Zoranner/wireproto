@@ -1,4 +1,4 @@
-//! 请求的解码、编码与校验。
+//! Request decoding, encoding, and validation.
 
 use serde_json::{Map, Value};
 
