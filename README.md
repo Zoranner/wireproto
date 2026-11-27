@@ -1,26 +1,30 @@
 # wireproto
 
-Wire-protocol codecs for LLM APIs: bytes in, bytes out, no I/O.
+![wireproto](https://raw.githubusercontent.com/Zoranner/wireproto/HEAD/docs/assets/wireproto-header.svg)
+
+[![crates.io](https://img.shields.io/crates/v/wireproto.svg)](https://crates.io/crates/wireproto)
+[![downloads](https://img.shields.io/crates/d/wireproto.svg)](https://crates.io/crates/wireproto)
+[![docs.rs](https://img.shields.io/docsrs/wireproto)](https://docs.rs/wireproto)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![stars](https://img.shields.io/github/stars/Zoranner/wireproto)](https://github.com/Zoranner/wireproto)
 
 English | [中文](README.zh-CN.md)
 
-`wireproto` decodes and encodes the JSON and SSE payloads of LLM APIs. Each protocol keeps its own field names and semantics, and clients and servers use the same types.
+wireproto is a Rust codec library for AI model APIs.
 
-## Features
-
-- Request, response, error, and streaming event types for every supported protocol
-- Plain serde types: any JSON library works, and unknown fields survive a round trip
-- Structural decoding, with `validate()` for the constraints a protocol requires
-- Incremental SSE framing that accepts any chunk boundary
-- Two dependencies: `serde` and `serde_json`
+OpenAI JSON bodies and SSE streams decode into typed messages, and the same types encode back to bytes. A client and a server share one set of types.
 
 ## Supported protocols
 
-| Protocol | Endpoint | Request | Response | Streaming |
+| Protocol | Module | Endpoint | Messages | Streaming |
 |:---|:---|:---|:---|:---|
-| OpenAI Chat Completions | `POST /chat/completions` | decode, encode | decode, encode | SSE |
-| OpenAI Responses | `POST /responses` | decode, encode | decode, encode | SSE |
-| OpenAI Images | `POST /images/generations` | decode, encode | decode, encode | SSE |
+| OpenAI Chat Completions | `chat_completions` | `POST /chat/completions` | request, response, error body | SSE, ends with `[DONE]` |
+| OpenAI Responses | `responses` | `POST /responses` | request, response, error body | SSE, closes on `response.completed`, `response.failed`, or `response.incomplete` |
+| OpenAI Images | `openai_images` | `POST /images/generations` | request, response, error body | SSE, partial-image events and `image_generation.completed` |
+
+Every fixture is a synthetic sample built from the official types, with `.synthetic` in its name.
+
+Anthropic Messages, Gemini, audio, and realtime sit on the [roadmap](docs/design/roadmap.md).
 
 ## Installation
 
@@ -28,57 +32,98 @@ English | [中文](README.zh-CN.md)
 cargo add wireproto
 ```
 
-## Quick start
+The crate depends on `serde` with derive and on `serde_json`. All source is safe Rust.
 
-Decode a request and apply the constraints the protocol requires:
+## Usage
+
+Decode a request and check the specification constraints:
 
 ```rust
 use wireproto::protocols::chat_completions::{Request, validate};
+use wireproto::Result;
 
-let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
-let request = Request::from_slice(body)?;
-validate(&request)?;
+fn main() -> Result<()> {
+    let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
+    let request = Request::from_slice(body)?;
+    validate(&request)?;
+    println!("{}", request.model);
+    Ok(())
+}
 ```
 
-Read a streamed response:
+Rewrite a field and encode the message back:
+
+```rust
+use wireproto::protocols::chat_completions::{Request, validate};
+use wireproto::Result;
+
+fn main() -> Result<()> {
+    let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
+    let mut request = Request::from_slice(body)?;
+    request.model = "gpt-5.4-mini".to_owned();
+    validate(&request)?;
+    let outgoing = request.to_vec()?;
+    println!("{}", outgoing.len());
+    Ok(())
+}
+```
+
+Read a streamed response and assemble the result:
 
 ```rust
 use wireproto::protocols::chat_completions::{StreamAccumulator, StreamEvent};
-use wireproto::sse;
+use wireproto::{sse, Result};
 
-let mut decoder = sse::Decoder::new();
-let mut accumulator = StreamAccumulator::new();
-for event in decoder.push(chunk)? {
-    accumulator.push(&StreamEvent::from_event(&event)?);
+fn main() -> Result<()> {
+    let transcript = r#"data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1735689600,"model":"gpt-5.4","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}
+
+data: [DONE]
+
+"#;
+
+    let mut decoder = sse::Decoder::new();
+    let mut accumulator = StreamAccumulator::new();
+    for event in decoder.push(transcript.as_bytes())? {
+        accumulator.push(&StreamEvent::from_event(&event)?);
+    }
+    let assembled = accumulator.finish();
+    assert_eq!(assembled.choices[0].content, "Hi");
+    Ok(())
 }
-let assembled = accumulator.finish();
 ```
 
-Every type derives `Serialize` and `Deserialize`, so any JSON library works:
+## Message fidelity
 
-```rust
-let request: wireproto::protocols::chat_completions::Request =
-    serde_json::from_value(value)?;
-```
+- Field names and enumeration values come from the official type definitions, and each module records its source and read date
+- Fields the crate does not model stay in `extra` and are written back unchanged, so a forwarded message loses nothing
+- Known enumerations are `String` with `pub const` companions, so a value added to the specification later still decodes
+- Inline image and audio data stays a base64 string
 
-## How decoding behaves
+## Validation and errors
 
-- `from_slice` enforces structure; `validate()` applies the constraints the protocol documents
-- Unknown fields round-trip in both directions through `extra`
-- Known values are strings with `pub const` helpers, so values added by an API keep decoding
-- Inline image and audio data stay base64 strings
+- `from_slice` checks structure only; `validate()` checks the fields the specification requires to be present and non-empty (`model`, `messages`, `input`, `prompt`)
+- `Error` separates JSON decode failures with their position, validation failures with the field name, and stream text that is not UTF-8, and implements `std::error::Error`
 
-## Roadmap
+## Types
 
-Next protocols: Anthropic Messages, Gemini, audio, realtime, and image edits with multipart bodies.
+| Role | Types | Responsibility |
+|:---|:---|:---|
+| Messages | `Request` / `Response` / `ErrorBody` | Protocol-native fields; `from_slice` decodes, `to_vec` encodes |
+| Stream event | `StreamEvent` | Turns one SSE event into a protocol event |
+| Stream assembly | `chat_completions::StreamAccumulator` | Merges incremental fragments by index and returns the complete result |
+| SSE framing | `sse::Decoder` / `sse::encode` | Decodes any slice boundary incrementally and writes standard `text/event-stream` |
+| Frame | `frame::Frame` | `Text` and `Binary` frames shared by SSE and WebSocket |
+| Errors | `wireproto::Error` | JSON, UTF-8, and validation failures raised while decoding or checking a message |
+
+The Images module names its message types `GenerationRequest` and `GenerationResponse`. Message types derive `Serialize` and `Deserialize`, so `serde_json::from_value` and `to_value` move them between the crate and an existing `Value` pipeline.
 
 ## Documentation
 
-- [Architecture](docs/design/architecture.md): structure and rules
-- [Roadmap](docs/design/roadmap.md): current surface and next work
-- [Adding a protocol](docs/design/extending.md): step-by-step procedure
-- [Repository rules](AGENTS.md)
+- [Architecture](docs/design/architecture.md): layering, boundaries, and data-model rules.
+- [Roadmap](docs/design/roadmap.md): the current protocol surface and the next work.
+- [Adding a protocol](docs/design/extending.md): steps from samples to tests.
+- [Repository rules](AGENTS.md): implementation, documentation, and commit conventions.
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

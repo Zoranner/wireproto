@@ -1,26 +1,30 @@
 # wireproto
 
-面向 AI 模型 API 的线协议编解码库：吃字节、吐字节，不做网络层。
+![wireproto](https://raw.githubusercontent.com/Zoranner/wireproto/HEAD/docs/assets/wireproto-header.svg)
+
+[![crates.io](https://img.shields.io/crates/v/wireproto.svg)](https://crates.io/crates/wireproto)
+[![downloads](https://img.shields.io/crates/d/wireproto.svg)](https://crates.io/crates/wireproto)
+[![docs.rs](https://img.shields.io/docsrs/wireproto)](https://docs.rs/wireproto)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![stars](https://img.shields.io/github/stars/Zoranner/wireproto)](https://github.com/Zoranner/wireproto)
 
 [English](README.md) | 中文
 
-`wireproto` 解码和编码 LLM API 的 JSON 与 SSE 报文。每个协议保留自己的字段名与语义，客户端与服务端使用同一套类型。
+wireproto 是面向 AI 模型 API 的 Rust 线协议编解码库。
 
-## 特性
-
-- 每个已支持协议的请求、响应、错误与流式事件类型
-- 纯 serde 类型：任意 JSON 库可用，未知字段往返保留
-- 结构化解码，协议要求的约束交给 `validate()`
-- 增量 SSE 分帧，任意切片边界都能正确解析
-- 只依赖 `serde` 与 `serde_json`
+OpenAI 的 JSON 报文和 SSE 流可以直接解析成带类型的消息，修改后写回字节。客户端与服务端共用同一套类型。
 
 ## 支持的协议
 
-| 协议 | 端点 | 请求 | 响应 | 流式 |
+| 协议 | 模块 | 端点 | 报文 | 流式 |
 |:---|:---|:---|:---|:---|
-| OpenAI Chat Completions | `POST /chat/completions` | 解码、编码 | 解码、编码 | SSE |
-| OpenAI Responses | `POST /responses` | 解码、编码 | 解码、编码 | SSE |
-| OpenAI Images | `POST /images/generations` | 解码、编码 | 解码、编码 | SSE |
+| OpenAI Chat Completions | `chat_completions` | `POST /chat/completions` | 请求、响应、错误体 | SSE，`[DONE]` 结束 |
+| OpenAI Responses | `responses` | `POST /responses` | 请求、响应、错误体 | SSE，以 `response.completed`、`response.failed` 或 `response.incomplete` 结束 |
+| OpenAI Images | `openai_images` | `POST /images/generations` | 请求、响应、错误体 | SSE，部分图像事件与 `image_generation.completed` |
+
+所有 fixture 都是依据官方类型构造的合成样例，文件名带 `.synthetic`。
+
+Anthropic Messages、Gemini、语音与实时语音在 [路标](docs/design/zh-CN/roadmap.md) 里。
 
 ## 安装
 
@@ -28,57 +32,98 @@
 cargo add wireproto
 ```
 
-## 快速开始
+依赖 `serde`（derive）与 `serde_json`，源码全部是 safe Rust。
 
-解码请求并应用协议要求的约束：
+## 使用
+
+解码请求并检查规范约束：
 
 ```rust
 use wireproto::protocols::chat_completions::{Request, validate};
+use wireproto::Result;
 
-let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
-let request = Request::from_slice(body)?;
-validate(&request)?;
+fn main() -> Result<()> {
+    let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
+    let request = Request::from_slice(body)?;
+    validate(&request)?;
+    println!("{}", request.model);
+    Ok(())
+}
 ```
 
-读取流式响应：
+改写字段后编码回字节：
+
+```rust
+use wireproto::protocols::chat_completions::{Request, validate};
+use wireproto::Result;
+
+fn main() -> Result<()> {
+    let body = br#"{"model":"gpt-5.4","messages":[{"role":"user","content":"hi"}]}"#;
+    let mut request = Request::from_slice(body)?;
+    request.model = "gpt-5.4-mini".to_owned();
+    validate(&request)?;
+    let outgoing = request.to_vec()?;
+    println!("{}", outgoing.len());
+    Ok(())
+}
+```
+
+读取流式响应并还原完整结果：
 
 ```rust
 use wireproto::protocols::chat_completions::{StreamAccumulator, StreamEvent};
-use wireproto::sse;
+use wireproto::{sse, Result};
 
-let mut decoder = sse::Decoder::new();
-let mut accumulator = StreamAccumulator::new();
-for event in decoder.push(chunk)? {
-    accumulator.push(&StreamEvent::from_event(&event)?);
+fn main() -> Result<()> {
+    let transcript = r#"data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1735689600,"model":"gpt-5.4","choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}
+
+data: [DONE]
+
+"#;
+
+    let mut decoder = sse::Decoder::new();
+    let mut accumulator = StreamAccumulator::new();
+    for event in decoder.push(transcript.as_bytes())? {
+        accumulator.push(&StreamEvent::from_event(&event)?);
+    }
+    let assembled = accumulator.finish();
+    assert_eq!(assembled.choices[0].content, "Hi");
+    Ok(())
 }
-let assembled = accumulator.finish();
 ```
 
-所有类型都 derive `Serialize` 与 `Deserialize`，可以用任意 JSON 库：
+## 报文保真
 
-```rust
-let request: wireproto::protocols::chat_completions::Request =
-    serde_json::from_value(value)?;
-```
-
-## 解码行为
-
-- `from_slice` 保证结构正确，协议文档里的约束由 `validate()` 检查
-- 未知字段通过 `extra` 双向往返保留
-- 已知取值是字符串，配 `pub const` 常量，API 新增取值仍能解码
+- 字段名与枚举取值取自官方类型定义，各模块文档记录来源与读取日期
+- 未建模的字段保存在 `extra`，编码时原样写回，转发一条报文不会丢字段
+- 已知枚举是 `String` 配 `pub const` 常量，规范后来新增的取值照样解码
 - 内联图像与音频数据保持 base64 字符串
 
-## 后续协议
+## 校验与报错
 
-Anthropic Messages、Gemini、语音、实时语音，以及带 multipart 请求体的图像编辑。
+- `from_slice` 只做结构检查，`validate()` 检查规范要求必填且非空的字段（`model`、`messages`、`input`、`prompt`）
+- `Error` 区分 JSON 解码失败（带位置）、校验失败（带字段名）与非 UTF-8 的流式文本，并实现 `std::error::Error`
+
+## 类型
+
+| 角色 | 类型 | 职责 |
+|:---|:---|:---|
+| 报文 | `Request` / `Response` / `ErrorBody` | 承载协议原生字段；`from_slice` 解码，`to_vec` 编码 |
+| 流式事件 | `StreamEvent` | 把一条 SSE 事件转换成协议事件 |
+| 流式累积 | `chat_completions::StreamAccumulator` | 按索引合并增量片段并给出完整结果 |
+| SSE 分帧 | `sse::Decoder` / `sse::encode` | 增量解码任意切片，输出标准 `text/event-stream` 文本 |
+| 帧 | `frame::Frame` | `Text` 与 `Binary` 两种线上帧，SSE 与 WebSocket 共用 |
+| 错误 | `wireproto::Error` | 解码与校验报文时产生的 JSON、UTF-8 与约束错误 |
+
+Images 模块的报文类型按端点命名为 `GenerationRequest` 与 `GenerationResponse`。报文类型都实现 `Serialize` 与 `Deserialize`，可以用 `serde_json::from_value` 与 `to_value` 接进已有的 `Value` 流程。
 
 ## 文档
 
-- [架构](docs/design/zh-CN/architecture.md)：结构与规则
-- [路标](docs/design/zh-CN/roadmap.md)：现状与后续工作
-- [新增协议](docs/design/zh-CN/extending.md)：操作步骤
-- [仓库规则](AGENTS.md)
+- [架构](docs/design/zh-CN/architecture.md)：分层、边界与数据模型规则。
+- [路标](docs/design/zh-CN/roadmap.md)：当前协议面与后续工作。
+- [新增协议](docs/design/zh-CN/extending.md)：从样例到测试的接入步骤。
+- [仓库规则](AGENTS.md)：实现、文档与提交约定。
 
-## 许可
+## 许可证
 
-MIT
+MIT，见 [LICENSE](LICENSE)。
