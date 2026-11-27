@@ -1,4 +1,4 @@
-//! Wire-protocol codecs for LLM APIs: bytes in, bytes out, no I/O.
+//! Wire-protocol codecs for LLM APIs: bytes in, typed messages out.
 //!
 //! The crate decodes and encodes the wire formats of AI model APIs with one set of
 //! protocol-native types shared by clients and servers. Each protocol keeps its own
