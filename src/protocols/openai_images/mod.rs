@@ -5,16 +5,17 @@
 //!
 //! Fields follow the `openai-python` types generated from the OpenAPI specification, read
 //! on 2026-11-26: `types/image_generate_params.py`, `types/image.py`,
-//! `types/images_response.py`, and `types/shared/error_object.py`. `style`,
-//! `response_format`, and `user` are legacy or deprecated in the specification and stay
-//! as fields because upstreams still accept them.
+//! `types/images_response.py`, and `types/shared/error_object.py`, plus the
+//! `developers.openai.com` API reference for `POST /images/generations`, read on
+//! 2026-11-30. `style`, `response_format`, and `user` are legacy or deprecated in the
+//! specification and stay as fields because upstreams still accept them.
 //!
 //! # Example
 //!
 //! ```
 //! use wireproto::protocols::openai_images::{GenerationRequest, validate};
 //!
-//! let bytes = br#"{"prompt":"a cat sleeping on a keyboard"}"#;
+//! let bytes = br#"{"model":"gpt-image-2","prompt":"a cat sleeping on a keyboard"}"#;
 //! let request = GenerationRequest::from_slice(bytes)?;
 //! validate(&request)?;
 //! assert_eq!(request.prompt, "a cat sleeping on a keyboard");
@@ -101,11 +102,10 @@ pub const OUTPUT_FORMAT_SVG: &str = "svg";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GenerationRequest {
     /// Text description of the desired image. The specification allows up to 32000
-    /// characters; the crate does not validate the length.
+    /// characters; `validate()` enforces the limit.
     pub prompt: String,
-    /// Model name. The crate keeps no model catalog; the caller decides.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
+    /// Model name. The specification requires it; the crate keeps no model catalog.
+    pub model: String,
     /// Number of images.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub n: Option<u32>,
