@@ -1,3 +1,6 @@
+#![forbid(unsafe_code)]
+#![deny(missing_docs)]
+
 //! Wire-protocol codecs for LLM APIs: bytes in, typed messages out.
 //!
 //! The crate decodes and encodes the wire formats of AI model APIs with one set of
