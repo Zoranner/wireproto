@@ -96,3 +96,45 @@ fn missing_created_is_json_error() {
 
     assert!(matches!(error, Error::Json(_)));
 }
+
+#[test]
+fn decodes_custom_tool_call() {
+    let response = Response::from_slice(
+        br#"{
+            "id": "chatcmpl-custom",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "gpt-5.4",
+            "choices": [{
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": null,
+                    "tool_calls": [{
+                        "id": "call_1",
+                        "type": "custom",
+                        "custom": {"name": "shell", "input": "ls"}
+                    }]
+                },
+                "finish_reason": "tool_calls"
+            }]
+        }"#,
+    )
+    .expect("custom tool call decodes");
+    let tool_calls = response.choices[0]
+        .message
+        .tool_calls
+        .as_ref()
+        .expect("tool calls present");
+
+    assert_eq!(tool_calls[0].kind, "custom");
+    assert!(tool_calls[0].function.is_none());
+    let custom = tool_calls[0].custom.as_ref().expect("custom tool call");
+    assert_eq!(custom.name, "shell");
+    assert_eq!(custom.input, "ls");
+    let encoded = response.to_vec().expect("response encodes");
+    assert_eq!(
+        Response::from_slice(&encoded).expect("encoded response decodes"),
+        response
+    );
+}

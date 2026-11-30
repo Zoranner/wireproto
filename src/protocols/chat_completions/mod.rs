@@ -8,7 +8,11 @@
 //! and tool subtypes.
 //!
 //! `function_call` and `functions` are deprecated and pass through as `Value`. Parameters
-//! the crate does not model keep their raw form in `extra`.
+//! the crate does not model keep their raw form in `extra`. `tools` covers function and
+//! custom tools; `tool_choice` covers modes, named function and custom tools, and
+//! `allowed_tools`.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -66,8 +70,15 @@ pub const CONTENT_PART_INPUT_AUDIO: &str = "input_audio";
 /// Content-part `type`: file.
 pub const CONTENT_PART_FILE: &str = "file";
 
+/// `modalities`: text output.
+pub const MODALITY_TEXT: &str = "text";
+/// `modalities`: audio output.
+pub const MODALITY_AUDIO: &str = "audio";
+
 /// Tool `type`: function.
 pub const TOOL_TYPE_FUNCTION: &str = "function";
+/// Tool `type`: custom.
+pub const TOOL_TYPE_CUSTOM: &str = "custom";
 
 /// `tool_choice`: no tool.
 pub const TOOL_CHOICE_NONE: &str = "none";
@@ -75,6 +86,17 @@ pub const TOOL_CHOICE_NONE: &str = "none";
 pub const TOOL_CHOICE_AUTO: &str = "auto";
 /// `tool_choice`: at least one tool call.
 pub const TOOL_CHOICE_REQUIRED: &str = "required";
+/// `tool_choice.type`: constrain the tools available to a pre-defined set.
+pub const TOOL_CHOICE_ALLOWED_TOOLS: &str = "allowed_tools";
+
+/// Custom tool format: unconstrained text.
+pub const CUSTOM_TOOL_FORMAT_TEXT: &str = "text";
+/// Custom tool format: grammar.
+pub const CUSTOM_TOOL_FORMAT_GRAMMAR: &str = "grammar";
+/// Grammar syntax: Lark.
+pub const GRAMMAR_SYNTAX_LARK: &str = "lark";
+/// Grammar syntax: regular expression.
+pub const GRAMMAR_SYNTAX_REGEX: &str = "regex";
 
 /// `response_format.type`: plain text.
 pub const RESPONSE_FORMAT_TEXT: &str = "text";
@@ -120,9 +142,9 @@ pub struct Request {
     /// Frequency penalty, -2..=2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frequency_penalty: Option<f64>,
-    /// Per-token bias, keyed by token id.
+    /// Per-token bias, keyed by token id; values -100..=100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logit_bias: Option<Map<String, Value>>,
+    pub logit_bias: Option<BTreeMap<String, i32>>,
     /// Return log probabilities.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logprobs: Option<bool>,
@@ -150,9 +172,9 @@ pub struct Request {
     /// Allow storing this output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<bool>,
-    /// Attached metadata.
+    /// Attached string metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Map<String, Value>>,
+    pub metadata: Option<BTreeMap<String, String>>,
     /// Output modalities, for example `["text", "audio"]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modalities: Option<Vec<String>>,
@@ -465,14 +487,18 @@ pub struct FileData {
     pub extra: Map<String, Value>,
 }
 
-/// One tool definition.
+/// One tool definition. Function and custom tools are alternatives.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tool {
-    /// Tool type, currently only `function`.
+    /// Tool type, see `TOOL_TYPE_*`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// Function definition.
-    pub function: FunctionDefinition,
+    /// Function definition, used by function tools.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function: Option<FunctionDefinition>,
+    /// Custom tool definition, used by custom tools.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<CustomTool>,
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -497,6 +523,48 @@ pub struct FunctionDefinition {
     pub extra: Map<String, Value>,
 }
 
+/// Custom tool definition.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomTool {
+    /// Custom tool name.
+    pub name: String,
+    /// Custom tool description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Input format; unconstrained text when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<CustomToolFormat>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Input format for a custom tool.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomToolFormat {
+    /// Format type, see `CUSTOM_TOOL_FORMAT_*`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Grammar definition, used when the type is `grammar`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grammar: Option<GrammarDefinition>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Grammar definition for a custom tool.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GrammarDefinition {
+    /// Grammar definition text.
+    pub definition: String,
+    /// Grammar syntax, see `GRAMMAR_SYNTAX_*`.
+    pub syntax: String,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
 /// Tool selection.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -505,6 +573,12 @@ pub enum ToolChoice {
     Mode(String),
     /// A named function.
     Function(NamedToolChoice),
+    /// A named custom tool.
+    Custom(NamedCustomToolChoice),
+    /// A pre-defined set of tools.
+    AllowedTools(AllowedToolsChoice),
+    /// A shape added by the specification that this crate does not model.
+    Other(Value),
 }
 
 /// Tool selection that names a function.
@@ -530,16 +604,68 @@ pub struct ToolChoiceFunction {
     pub extra: Map<String, Value>,
 }
 
+/// Tool selection that names a custom tool.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NamedCustomToolChoice {
+    /// Tool type, see `TOOL_TYPE_CUSTOM`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Target custom tool.
+    pub custom: ToolChoiceCustom,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Custom tool referenced by a tool selection.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolChoiceCustom {
+    /// Custom tool name.
+    pub name: String,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Tool selection that constrains the available tools.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AllowedToolsChoice {
+    /// Tool type, see `TOOL_CHOICE_ALLOWED_TOOLS`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Allowed tool configuration.
+    pub allowed_tools: AllowedTools,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Allowed tools and their selection mode.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AllowedTools {
+    /// Selection mode, see `TOOL_CHOICE_*`.
+    pub mode: String,
+    /// Allowed tool definitions.
+    pub tools: Vec<Tool>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
 /// One tool call made by the assistant.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ToolCall {
     /// Call id.
     pub id: String,
-    /// Tool type, currently only `function`.
+    /// Tool type, see `TOOL_TYPE_*`.
     #[serde(rename = "type")]
     pub kind: String,
-    /// Called function.
-    pub function: CalledFunction,
+    /// Called function, used by function tool calls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function: Option<CalledFunction>,
+    /// Called custom tool, used by custom tool calls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<CustomToolCall>,
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -552,6 +678,18 @@ pub struct CalledFunction {
     pub name: String,
     /// Arguments as a JSON string. The model may emit invalid JSON; the crate does not parse it.
     pub arguments: String,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Called custom tool and its input.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomToolCall {
+    /// Custom tool name.
+    pub name: String,
+    /// Input for the custom tool.
+    pub input: String,
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
