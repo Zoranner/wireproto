@@ -4,6 +4,10 @@
   "created_at": 1795737600,
   "status": "completed",
   "model": "gpt-5.4",
+  "instructions": "be terse",
+  "parallel_tool_calls": false,
+  "tool_choice": "auto",
+  "tools": [],
   "output": [
     {
       "type": "reasoning",

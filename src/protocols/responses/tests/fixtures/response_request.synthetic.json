@@ -20,7 +20,11 @@
   "max_output_tokens": 256,
   "temperature": 0.3,
   "top_p": 0.9,
+  "top_logprobs": 3,
   "stream": true,
+  "stream_options": {
+    "include_obfuscation": false
+  },
   "store": false,
   "previous_response_id": "resp_0",
   "tools": [
@@ -47,6 +51,7 @@
     "reasoning.encrypted_content"
   ],
   "service_tier": "default",
+  "safety_identifier": "user-hash",
   "user": "user-42",
   "metadata": {
     "trace": "fixture"

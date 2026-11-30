@@ -1,9 +1,11 @@
 //! Request decoding, encoding, and validation.
 
-use serde_json::Value;
+use std::collections::BTreeMap;
+
+use serde_json::{Value, json};
 
 use crate::Error;
-use crate::protocols::responses::{Input, InputContent, Request, validate};
+use crate::protocols::responses::{Conversation, Input, InputContent, Request, validate};
 
 const FULL: &str = include_str!("fixtures/response_request.synthetic.json");
 
@@ -11,14 +13,23 @@ const FULL: &str = include_str!("fixtures/response_request.synthetic.json");
 fn decodes_typed_fields() {
     let request = Request::from_slice(FULL.as_bytes()).expect("fixture decodes");
 
-    assert_eq!(request.model, "gpt-5.4");
+    assert_eq!(request.model.as_deref(), Some("gpt-5.4"));
     assert_eq!(request.instructions.as_deref(), Some("be terse"));
     assert_eq!(request.max_output_tokens, Some(256));
     assert_eq!(request.temperature, Some(0.3));
+    assert_eq!(request.top_logprobs, Some(3));
     assert_eq!(request.stream, Some(true));
+    assert_eq!(
+        request
+            .stream_options
+            .as_ref()
+            .and_then(|options| options.include_obfuscation),
+        Some(false)
+    );
     assert_eq!(request.previous_response_id.as_deref(), Some("resp_0"));
     assert_eq!(request.truncation.as_deref(), Some("auto"));
     assert_eq!(request.background, Some(false));
+    assert_eq!(request.safety_identifier.as_deref(), Some("user-hash"));
     let tools = request.tools.as_ref().expect("tools present");
     assert_eq!(tools.len(), 1);
     assert_eq!(tools[0].kind, "function");
@@ -29,7 +40,7 @@ fn decodes_typed_fields() {
 #[test]
 fn decodes_input_items_and_parts() {
     let request = Request::from_slice(FULL.as_bytes()).expect("fixture decodes");
-    let items = match &request.input {
+    let items = match request.input.as_ref().expect("input present") {
         Input::Items(items) => items,
         Input::Text(_) => panic!("expected items"),
     };
@@ -51,7 +62,32 @@ fn decodes_plain_text_input() {
     let request =
         Request::from_slice(br#"{"model":"gpt-5.4","input":"hello"}"#).expect("request decodes");
 
-    assert_eq!(request.input, Input::Text("hello".to_owned()));
+    assert_eq!(
+        request.input.as_ref(),
+        Some(&Input::Text("hello".to_owned()))
+    );
+}
+
+#[test]
+fn decodes_conversation_id_and_object() {
+    let id = Request::from_slice(br#"{"input":"hi","conversation":"conv_1"}"#)
+        .expect("conversation id decodes");
+    assert_eq!(id.conversation, Some(Conversation::Id("conv_1".to_owned())));
+
+    let object = Request::from_slice(
+        br#"{"input":"hi","conversation":{"id":"conv_2","x_trace":"fixture"}}"#,
+    )
+    .expect("conversation object decodes");
+    match object.conversation {
+        Some(Conversation::Object(conversation)) => {
+            assert_eq!(conversation.id, "conv_2");
+            assert_eq!(
+                conversation.extra.get("x_trace").and_then(Value::as_str),
+                Some("fixture")
+            );
+        }
+        other => panic!("expected conversation object, got {other:?}"),
+    }
 }
 
 #[test]
@@ -81,17 +117,27 @@ fn round_trip_preserves_request() {
 }
 
 #[test]
-fn missing_input_is_json_error() {
-    let error = Request::from_slice(br#"{"model":"gpt-5.4"}"#).expect_err("input is required");
-
-    assert!(matches!(error, Error::Json(_)));
-}
-
-#[test]
 fn validate_rejects_empty_input() {
     let request =
         Request::from_slice(br#"{"model":"gpt-5.4","input":[]}"#).expect("request decodes");
     let error = validate(&request).expect_err("empty input is invalid");
+
+    assert!(matches!(error, Error::Validation { field: "input", .. }));
+}
+
+#[test]
+fn validate_accepts_non_empty_input() {
+    let request =
+        Request::from_slice(br#"{"model":"gpt-5.4","input":"hi"}"#).expect("request decodes");
+
+    validate(&request).expect("non-empty input is valid");
+}
+
+#[test]
+fn validate_rejects_whitespace_input_text() {
+    let request =
+        Request::from_slice(br#"{"model":"gpt-5.4","input":"  "}"#).expect("request decodes");
+    let error = validate(&request).expect_err("whitespace input is invalid");
 
     assert!(matches!(error, Error::Validation { field: "input", .. }));
 }
@@ -102,4 +148,195 @@ fn validate_rejects_empty_model() {
     let error = validate(&request).expect_err("empty model is invalid");
 
     assert!(matches!(error, Error::Validation { field: "model", .. }));
+}
+
+#[test]
+fn decodes_missing_input() {
+    let request = Request::from_slice(br#"{"model":"gpt-5.4"}"#).expect("input is optional");
+
+    assert!(request.input.is_none());
+}
+
+#[test]
+fn decodes_missing_model() {
+    let request = Request::from_slice(br#"{"input":"hi"}"#).expect("model is optional");
+
+    assert!(request.model.is_none());
+}
+
+#[test]
+fn validate_accepts_missing_input() {
+    let request = Request::from_slice(br#"{"model":"gpt-5.4"}"#).expect("request decodes");
+
+    validate(&request).expect("missing input is valid");
+}
+
+#[test]
+fn validate_accepts_missing_model() {
+    let request = Request::from_slice(br#"{"input":"hi"}"#).expect("request decodes");
+
+    validate(&request).expect("missing model is valid");
+}
+
+#[test]
+fn validate_accepts_boundaries() {
+    let upper =
+        Request::from_slice(br#"{"input":"hi","temperature":2,"top_p":1,"max_output_tokens":16}"#)
+            .expect("request decodes");
+    validate(&upper).expect("upper boundaries are valid");
+
+    let lower =
+        Request::from_slice(br#"{"input":"hi","temperature":0,"top_p":0,"max_output_tokens":16}"#)
+            .expect("request decodes");
+    validate(&lower).expect("lower boundaries are valid");
+
+    let metadata = (0..16)
+        .map(|index| (format!("{index:0>64}"), "v".repeat(512)))
+        .collect::<BTreeMap<_, _>>();
+    let body = serde_json::to_vec(&json!({"input": "hi", "metadata": metadata}))
+        .expect("metadata encodes");
+    let request = Request::from_slice(&body).expect("request decodes");
+    validate(&request).expect("metadata boundaries are valid");
+}
+
+#[test]
+fn validate_accepts_new_boundaries() {
+    let request = Request::from_slice(
+        br#"{"input":"hi","stream":true,"stream_options":{"include_obfuscation":false},"top_logprobs":20,"safety_identifier":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","conversation":"conv_1"}"#,
+    )
+    .expect("request decodes");
+
+    validate(&request).expect("new boundaries are valid");
+}
+
+#[test]
+fn validate_rejects_temperature_above_range() {
+    let request =
+        Request::from_slice(br#"{"input":"hi","temperature":2.1}"#).expect("request decodes");
+    let error = validate(&request).expect_err("temperature above 2 is invalid");
+
+    assert!(matches!(
+        error,
+        Error::Validation {
+            field: "temperature",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn validate_rejects_top_p_above_range() {
+    let request = Request::from_slice(br#"{"input":"hi","top_p":1.1}"#).expect("request decodes");
+    let error = validate(&request).expect_err("top_p above 1 is invalid");
+
+    assert!(matches!(error, Error::Validation { field: "top_p", .. }));
+}
+
+#[test]
+fn validate_rejects_top_logprobs_above_range() {
+    let request =
+        Request::from_slice(br#"{"input":"hi","top_logprobs":21}"#).expect("request decodes");
+    let error = validate(&request).expect_err("top_logprobs above 20 is invalid");
+
+    assert!(matches!(
+        error,
+        Error::Validation {
+            field: "top_logprobs",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn validate_rejects_max_output_tokens_below_minimum() {
+    let request =
+        Request::from_slice(br#"{"input":"hi","max_output_tokens":15}"#).expect("request decodes");
+    let error = validate(&request).expect_err("max_output_tokens below 16 is invalid");
+
+    assert!(matches!(
+        error,
+        Error::Validation {
+            field: "max_output_tokens",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn validate_rejects_stream_options_without_stream() {
+    let request = Request::from_slice(
+        br#"{"input":"hi","stream":false,"stream_options":{"include_obfuscation":false}}"#,
+    )
+    .expect("request decodes");
+    let error = validate(&request).expect_err("stream_options requires stream");
+
+    assert!(matches!(
+        error,
+        Error::Validation {
+            field: "stream_options",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn validate_rejects_long_safety_identifier() {
+    let body = serde_json::to_vec(&json!({
+        "input": "hi",
+        "safety_identifier": "a".repeat(129)
+    }))
+    .expect("request encodes");
+    let request = Request::from_slice(&body).expect("request decodes");
+    let error = validate(&request).expect_err("safety_identifier is too long");
+
+    assert!(matches!(
+        error,
+        Error::Validation {
+            field: "safety_identifier",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn validate_rejects_conversation_with_previous_response() {
+    let request = Request::from_slice(
+        br#"{"input":"hi","conversation":"conv_1","previous_response_id":"resp_0"}"#,
+    )
+    .expect("request decodes");
+    let error = validate(&request).expect_err("conversation and previous response conflict");
+
+    assert!(matches!(
+        error,
+        Error::Validation {
+            field: "conversation",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn validate_rejects_metadata_limits() {
+    let cases = [
+        (0..17)
+            .map(|index| (format!("k{index}"), "v".to_owned()))
+            .collect::<BTreeMap<_, _>>(),
+        BTreeMap::from([("k".repeat(65), "v".to_owned())]),
+        BTreeMap::from([("k".to_owned(), "v".repeat(513))]),
+    ];
+
+    for metadata in cases {
+        let body = serde_json::to_vec(&json!({"input": "hi", "metadata": metadata}))
+            .expect("metadata encodes");
+        let request = Request::from_slice(&body).expect("request decodes");
+        let error = validate(&request).expect_err("metadata limits are enforced");
+
+        assert!(matches!(
+            error,
+            Error::Validation {
+                field: "metadata",
+                ..
+            }
+        ));
+    }
 }

@@ -44,7 +44,7 @@ fn decodes_response_snapshot() {
     let response = events[3].response.as_ref().expect("snapshot present");
 
     assert_eq!(response.id, "resp_1");
-    assert_eq!(response.status, "completed");
+    assert_eq!(response.status.as_deref(), Some("completed"));
 }
 
 #[test]

@@ -4,12 +4,15 @@
 //! body. Fields follow the `openai-python` types generated from the OpenAPI
 //! specification, read on 2026-11-26: `responses/response.py`,
 //! `response_create_params.py`, `response_output_item.py`, `response_output_message.py`,
-//! `response_reasoning_item.py`, and `response_usage.py`.
+//! `response_reasoning_item.py`, and `response_usage.py`, plus the
+//! `developers.openai.com` API reference for `POST /responses`, read on 2026-11-30.
 //!
 //! The type surface is much wider than chat completions: the specification defines more
 //! than forty events and more than twenty input and output items, including shell, MCP,
 //! apply_patch, and image generation. This module models the stable core; other items
 //! decode into tolerant structs and round-trip through `extra`.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -56,10 +59,12 @@ pub const CONTENT_REFUSAL: &str = "refusal";
 /// `/responses` request body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
-    /// Model ID. The crate keeps no model catalog.
-    pub model: String,
-    /// Input: a single text block or an array of items.
-    pub input: Input,
+    /// Model ID. Optional in the API reference; the crate keeps no model catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Input: a single text block or an array of items. Optional in the API reference.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<Input>,
     /// System-level instructions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
@@ -72,9 +77,15 @@ pub struct Request {
     /// Nucleus sampling threshold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f64>,
+    /// Number of most likely tokens to return at each token position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_logprobs: Option<u32>,
     /// Return an event stream.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream: Option<bool>,
+    /// Options for streaming responses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream_options: Option<StreamOptions>,
     /// Allow storing this result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<bool>,
@@ -105,15 +116,52 @@ pub struct Request {
     /// Service tier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_tier: Option<String>,
+    /// Stable identifier for safety monitoring.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safety_identifier: Option<String>,
+    /// Conversation this response belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<Conversation>,
     /// End-user identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
-    /// Attached metadata.
+    /// Attached string metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Map<String, Value>>,
+    pub metadata: Option<BTreeMap<String, String>>,
     /// Run in the background.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<bool>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Options for streaming responses.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StreamOptions {
+    /// Add padding to streaming deltas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_obfuscation: Option<bool>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Conversation reference: an id string or an object carrying the id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Conversation {
+    /// Conversation id.
+    Id(String),
+    /// Conversation object.
+    Object(ConversationParam),
+}
+
+/// Conversation object.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConversationParam {
+    /// Conversation id.
+    pub id: String,
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -166,6 +214,16 @@ pub struct InputItem {
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Instructions echoed in a response: a text block or an array of input items.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Instructions {
+    /// A single text block.
+    Text(String),
+    /// An array of input items.
+    Items(Vec<InputItem>),
 }
 
 /// Input content.
@@ -242,7 +300,8 @@ pub struct Response {
     /// Creation time as a Unix timestamp in seconds.
     pub created_at: u64,
     /// Status, for example `completed`, `in_progress`, `incomplete`, or `failed`.
-    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
     /// Model that produced the response.
     pub model: String,
     /// Output items.
@@ -255,13 +314,12 @@ pub struct Response {
     pub incomplete_details: Option<IncompleteDetails>,
     /// System-level instructions echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub instructions: Option<String>,
+    pub instructions: Option<Instructions>,
     /// Output token limit echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_output_tokens: Option<u32>,
     /// Allow parallel tool calls.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parallel_tool_calls: Option<bool>,
+    pub parallel_tool_calls: bool,
     /// Previous response this one continues from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_response_id: Option<String>,
@@ -278,11 +336,9 @@ pub struct Response {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<Value>,
     /// Tool selection echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tool_choice: Option<Value>,
+    pub tool_choice: Value,
     /// Tool list echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<Tool>>,
+    pub tools: Vec<Tool>,
     /// Nucleus sampling threshold echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f64>,
@@ -295,9 +351,9 @@ pub struct Response {
     /// End-user identifier echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<String>,
-    /// Attached metadata echoed from the request.
+    /// Attached string metadata echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Map<String, Value>>,
+    pub metadata: Option<BTreeMap<String, String>>,
     /// Service tier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_tier: Option<String>,
