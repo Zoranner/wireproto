@@ -38,13 +38,33 @@ A capability enters `sse`, `frame`, `body`, or `error` only when a second protoc
 - a consumer request for an unimplemented endpoint first gets checked against the protocol's mandatory surface
 - standard behaviour such as SSE framing follows the specification, and consumers update to match it
 
+### Consumer neutrality
+
+- the specification and conforming traffic define the surface; a consumer's needs are demand signals, not API requirements
+- a change must stand when no current consumer asks for it
+- vendor extensions, gateway error shapes, and compatibility policies stay in the consumer
+- usage evidence shows that a specification surface is exercised; it never changes field shapes or requiredness
+- when a consumer conflicts with the specification, the consumer adapts; the crate does not add a compatibility mode
+
+## Change admission
+
+A change enters the crate only when all of these hold:
+
+- an official type definition or a captured conforming message cites the surface, with the source and read date recorded
+- required fields, optional fields, field types, ranges, and mutually exclusive parameters match the specification
+- encode and decode both round-trip, and unknown fields survive in both directions
+- the change stays inside the byte layer; transport, session, canonical models, conversion, and vendor policy stay outside
+- a shared-layer capability has a second protocol
+- affected fixtures, `tests/mod.rs`, the README, and `validate()` reflect the change
+
 ## Implementation requirements
 
 - every request, response, and error body carries `#[serde(flatten)] pub extra: Map<String, Value>`
 - public entry names: `Request`, `Response`, `StreamEvent`, `ErrorBody`, `validate`; a module with one endpoint uses these names, a module with several uses endpoint-specific names
 - inline image and audio data stay strings
-- fixtures record their origin: captured traffic carries no marker, documentation-derived samples carry `.synthetic`, and the protocol's `tests/mod.rs` plus the README state the origin
-- a new protocol follows the six steps in `docs/design/extending.md`, ending with the shared-layer review
+- fixtures record their origin: captured traffic carries no marker and its filename appears with the source in `tests/mod.rs`; documentation-derived samples carry `.synthetic`, and the protocol's `tests/mod.rs` plus the README state the origin
+- `tests/fixture_origin.rs` enforces the `tests/mod.rs` and README statements
+- a new protocol follows the steps in `docs/design/extending.md`, ending with the shared-layer review
 - library code avoids `unwrap` and `expect`; tests may use them for diagnosable failures
 - protocol modules stay independent of each other, and `tests/module_isolation.rs` enforces it
 
@@ -71,7 +91,9 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
 
-When a check cannot run, state the reason and the affected range, and keep unverified work out of the results. `rust-version = "1.85"` is declared; the local toolchain is newer and the MSRV run is pending.
+When a check cannot run, state the reason and the affected range, and keep unverified work out of the results. `rust-version = "1.85"` is declared; the local toolchain is newer, and CI runs the MSRV check.
+
+CI runs formatting, Clippy, tests, documentation, and the MSRV check on pushes to `master` and on pull requests.
 
 ## Commits
 

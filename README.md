@@ -14,6 +14,8 @@ wireproto is a Rust codec library for AI model APIs.
 
 OpenAI JSON bodies and SSE streams decode into typed messages, and the same types encode back to bytes. A client and a server share one set of types.
 
+The crate follows the official protocol types. Consumer-specific compatibility stays in the consumer.
+
 ## Supported protocols
 
 | Protocol | Module | Endpoint | Messages | Streaming |
@@ -22,7 +24,7 @@ OpenAI JSON bodies and SSE streams decode into typed messages, and the same type
 | OpenAI Responses | `responses` | `POST /responses` | request, response, error body | SSE, closes on `response.completed`, `response.failed`, or `response.incomplete` |
 | OpenAI Images | `openai_images` | `POST /images/generations` | request, response, error body | SSE, partial-image events and `image_generation.completed` |
 
-Every fixture is a synthetic sample built from the official types, with `.synthetic` in its name.
+Every fixture records its origin. Documentation-derived samples carry `.synthetic` in the file name; captured traffic carries no marker and is named with its source in the protocol's `tests/mod.rs`.
 
 Anthropic Messages, Gemini, audio, and realtime sit on the [roadmap](docs/design/roadmap.md).
 
@@ -101,7 +103,7 @@ data: [DONE]
 
 ## Validation and errors
 
-- `from_slice` checks structure only; `validate()` checks the fields the specification requires to be present and non-empty (`model`, `messages`, `input`, `prompt`)
+- `from_slice` checks structure only; `validate()` checks required non-empty fields and the ranges documented in each module's `validate()`
 - `Error` separates JSON decode failures with their position, validation failures with the field name, and stream text that is not UTF-8, and implements `std::error::Error`
 
 ## Types
@@ -119,7 +121,7 @@ The Images module names its message types `GenerationRequest` and `GenerationRes
 
 ## Documentation
 
-- [Architecture](docs/design/architecture.md): layering, boundaries, and data-model rules.
+- [Architecture](docs/design/architecture.md): layering, boundaries, data-model rules, and consumer neutrality.
 - [Roadmap](docs/design/roadmap.md): the current protocol surface and the next work.
 - [Adding a protocol](docs/design/extending.md): steps from samples to tests.
 - [Repository rules](AGENTS.md): implementation, documentation, and commit conventions.

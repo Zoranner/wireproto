@@ -6,6 +6,12 @@
 
 面向 AI 模型 API 的线协议编解码库。本库负责报文字节，送达由调用方负责。
 
+## 规范与消费方中立
+
+官方类型定义和合规报文定义协议面。消费方需求可以说明协议面的哪一部分被使用，但不改变字段形状、必填性或校验规则。
+
+需要不同容错或厂商字段的消费方，把该策略留在本库之外。
+
 ## 分层
 
 ```text
@@ -13,7 +19,7 @@ byte-level shared   sse / frame / body / error
 protocol modules    chat_completions / responses / messages / gemini / openai_images / openai_audio
 ```
 
-依赖只允许一个方向：协议模块依赖共享层，共享层不知道任何协议存在。协议模块之间禁止互相引用，这条由 CI 脚本检查。
+依赖只允许一个方向：协议模块依赖共享层，共享层不知道任何协议存在。协议模块之间禁止互相引用，这条由 `tests/module_isolation.rs` 检查。
 
 ## 共享层准入
 

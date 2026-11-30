@@ -14,6 +14,8 @@ wireproto 是面向 AI 模型 API 的 Rust 线协议编解码库。
 
 OpenAI 的 JSON 报文和 SSE 流可以直接解析成带类型的消息，修改后写回字节。客户端与服务端共用同一套类型。
 
+本库以官方协议类型为准。针对单一消费方的兼容策略留在消费方。
+
 ## 支持的协议
 
 | 协议 | 模块 | 端点 | 报文 | 流式 |
@@ -22,7 +24,7 @@ OpenAI 的 JSON 报文和 SSE 流可以直接解析成带类型的消息，修�
 | OpenAI Responses | `responses` | `POST /responses` | 请求、响应、错误体 | SSE，以 `response.completed`、`response.failed` 或 `response.incomplete` 结束 |
 | OpenAI Images | `openai_images` | `POST /images/generations` | 请求、响应、错误体 | SSE，部分图像事件与 `image_generation.completed` |
 
-所有 fixture 都是依据官方类型构造的合成样例，文件名带 `.synthetic`。
+每个 fixture 都记录来源。依据官方类型构造的样例在文件名中带 `.synthetic`；真实抓包不带标记，并在协议的 `tests/mod.rs` 中写明来源。
 
 Anthropic Messages、Gemini、语音与实时语音在 [路标](docs/design/zh-CN/roadmap.md) 里。
 
@@ -101,7 +103,7 @@ data: [DONE]
 
 ## 校验与报错
 
-- `from_slice` 只做结构检查，`validate()` 检查规范要求必填且非空的字段（`model`、`messages`、`input`、`prompt`）
+- `from_slice` 只做结构检查，`validate()` 检查必填非空字段和各模块 `validate()` 文档中列出的范围
 - `Error` 区分 JSON 解码失败（带位置）、校验失败（带字段名）与非 UTF-8 的流式文本，并实现 `std::error::Error`
 
 ## 类型
@@ -119,7 +121,7 @@ Images 模块的报文类型按端点命名为 `GenerationRequest` 与 `Generati
 
 ## 文档
 
-- [架构](docs/design/zh-CN/architecture.md)：分层、边界与数据模型规则。
+- [架构](docs/design/zh-CN/architecture.md)：分层、边界、数据模型规则与消费方中立。
 - [路标](docs/design/zh-CN/roadmap.md)：当前协议面与后续工作。
 - [新增协议](docs/design/zh-CN/extending.md)：从样例到测试的接入步骤。
 - [仓库规则](AGENTS.md)：实现、文档与提交约定。

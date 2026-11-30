@@ -6,6 +6,12 @@ English | [中文](zh-CN/architecture.md)
 
 Wire-protocol codec library for AI model APIs. The crate owns message bytes; the caller owns delivery.
 
+## Specification and consumer neutrality
+
+Official type definitions and conforming traffic define the surface. A consumer's needs can show which part of the surface is exercised; they do not change field shapes, requiredness, or validation.
+
+A consumer that needs different tolerance or a vendor-specific field keeps that policy outside the crate.
+
 ## Layering
 
 ```text
