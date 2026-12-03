@@ -4,16 +4,17 @@ use std::collections::BTreeMap;
 
 use crate::error::{Error, Result};
 
-use super::{Input, Request};
+use super::{Input, Request, TextConfig, ToolChoice, tool_choice_object_error};
 
 /// Checks the specification constraints. `from_slice` performs none of these.
 ///
 /// Covers a non-empty model and input when present, `temperature` in 0..=2,
 /// `top_p` in 0..=1, `top_logprobs` in 0..=20, `max_output_tokens` at least 16,
 /// `stream_options` only with `stream`, a `safety_identifier` of at most 128
-/// characters, metadata limits, and no `conversation` together with
-/// `previous_response_id`. Absence of model and input is allowed by the API
-/// reference; other constraints stay with the caller.
+/// characters, metadata limits, a complete `json_schema` text format, tagged tool
+/// selection fields, and no `conversation` together with `previous_response_id`.
+/// Absence of model and input is allowed by the API reference; other constraints
+/// stay with the caller.
 pub fn validate(request: &Request) -> Result<()> {
     if let Some(model) = &request.model {
         if model.trim().is_empty() {
@@ -90,6 +91,14 @@ pub fn validate(request: &Request) -> Result<()> {
         validate_metadata(metadata)?;
     }
 
+    if let Some(text) = &request.text {
+        validate_text(text)?;
+    }
+
+    if let Some(tool_choice) = &request.tool_choice {
+        validate_tool_choice(tool_choice)?;
+    }
+
     Ok(())
 }
 
@@ -130,4 +139,61 @@ fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<()> {
     }
 
     Ok(())
+}
+
+fn validate_text(text: &TextConfig) -> Result<()> {
+    let Some(format) = &text.format else {
+        return Ok(());
+    };
+
+    if format.kind.trim().is_empty() {
+        return Err(Error::Validation {
+            field: "text.format.type",
+            message: "must not be empty",
+        });
+    }
+
+    if format.kind == "json_schema" {
+        let name = format.name.as_deref().unwrap_or_default();
+        if name.trim().is_empty() {
+            return Err(Error::Validation {
+                field: "text.format.name",
+                message: "is required for json_schema",
+            });
+        }
+        if name.chars().count() > 64 {
+            return Err(Error::Validation {
+                field: "text.format.name",
+                message: "must be at most 64 characters",
+            });
+        }
+        if format
+            .schema
+            .as_ref()
+            .is_none_or(|schema| !schema.is_object())
+        {
+            return Err(Error::Validation {
+                field: "text.format.schema",
+                message: "must be an object for json_schema",
+            });
+        }
+    }
+
+    Ok(())
+}
+
+fn validate_tool_choice(choice: &ToolChoice) -> Result<()> {
+    match choice {
+        ToolChoice::Mode(mode) if mode.trim().is_empty() => Err(Error::Validation {
+            field: "tool_choice",
+            message: "must not be empty",
+        }),
+        ToolChoice::Mode(_) => Ok(()),
+        ToolChoice::Object(object) => {
+            if let Some((field, message)) = tool_choice_object_error(object) {
+                return Err(Error::Validation { field, message });
+            }
+            Ok(())
+        }
+    }
 }

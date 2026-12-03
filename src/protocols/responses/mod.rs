@@ -7,6 +7,17 @@
 //! `response_reasoning_item.py`, and `response_usage.py`, plus the
 //! `developers.openai.com` API reference for `POST /responses`, read on 2026-11-30.
 //!
+//! `Reasoning`, `TextConfig`, `TextFormat`, `ResponseError`, and the function-call
+//! output shape follow `response_create_params.py`, `response_text_config_param.py`,
+//! `response_error.py`, `response_function_call_output_item.py`, and the input
+//! content types, read on 2026-12-03.
+//!
+//! `ToolChoice` follows `tool_choice_options.py`, `tool_choice_allowed_param.py`,
+//! `tool_choice_function_param.py`, `tool_choice_custom_param.py`,
+//! `tool_choice_mcp_param.py`, `tool_choice_shell_param.py`,
+//! `tool_choice_apply_patch_param.py`, and `tool_choice_types_param.py`, read on
+//! 2026-12-03.
+//!
 //! The type surface is much wider than chat completions: the specification defines more
 //! than forty events and more than twenty input and output items, including shell, MCP,
 //! apply_patch, and image generation. This module models the stable core; other items
@@ -14,6 +25,7 @@
 
 use std::collections::BTreeMap;
 
+use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -97,16 +109,16 @@ pub struct Request {
     pub tools: Option<Vec<Tool>>,
     /// Tool selection.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tool_choice: Option<Value>,
+    pub tool_choice: Option<ToolChoice>,
     /// Allow parallel tool calls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parallel_tool_calls: Option<bool>,
     /// Reasoning configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reasoning: Option<Value>,
+    pub reasoning: Option<Reasoning>,
     /// Output text configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<Value>,
+    pub text: Option<TextConfig>,
     /// Truncation strategy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truncation: Option<String>,
@@ -145,6 +157,194 @@ pub struct StreamOptions {
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Reasoning configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Reasoning {
+    /// Which reasoning items are rendered back to the model on later turns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
+    /// Reasoning effort.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+    /// Deprecated reasoning summary setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generate_summary: Option<String>,
+    /// Reasoning execution mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    /// Reasoning summary setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Configuration for a text response.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TextConfig {
+    /// Output format.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<TextFormat>,
+    /// Response verbosity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verbosity: Option<String>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Output format for a text response.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TextFormat {
+    /// Format type, for example `text`, `json_object`, or `json_schema`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Format name, used by `json_schema`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// JSON Schema, used by `json_schema`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<Value>,
+    /// Format description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Whether to enforce the schema strictly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict: Option<bool>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Error returned when a response fails. Fields are optional so a partial error
+/// object still decodes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ResponseError {
+    /// Error code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// Human-readable error description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Related request parameter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param: Option<String>,
+    /// Original upstream error type.
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Tool selection: a mode string or a tagged tool object. Deserialization checks
+/// the required fields of known tool types; unknown types stay in `ToolChoiceObject`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum ToolChoice {
+    /// `none`, `auto`, or `required`.
+    Mode(String),
+    /// A tagged tool object.
+    Object(ToolChoiceObject),
+}
+
+/// Tagged tool selection. The fields of all variants form a union; absent fields are
+/// `None`, and unknown fields round-trip. Use `ToolChoice` when decoding bytes so the
+/// variant required fields are checked.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolChoiceObject {
+    /// Tool type, for example `function`, `custom`, `mcp`, or `allowed_tools`.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// Selection mode for `allowed_tools`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    /// Tool name for `function`, `custom`, or `mcp`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// MCP server label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_label: Option<String>,
+    /// Allowed tool definitions for `allowed_tools`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<Vec<Tool>>,
+    /// Fields without a model, preserved as-is.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl<'de> Deserialize<'de> for ToolChoice {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum RawToolChoice {
+            Mode(String),
+            Object(ToolChoiceObject),
+        }
+
+        match RawToolChoice::deserialize(deserializer)? {
+            RawToolChoice::Mode(mode) => {
+                if mode.trim().is_empty() {
+                    return Err(de::Error::custom("tool_choice must not be empty"));
+                }
+                Ok(Self::Mode(mode))
+            }
+            RawToolChoice::Object(object) => {
+                if let Some((field, message)) = tool_choice_object_error(&object) {
+                    return Err(de::Error::custom(format!("{field}: {message}")));
+                }
+                Ok(Self::Object(object))
+            }
+        }
+    }
+}
+
+fn tool_choice_object_error(object: &ToolChoiceObject) -> Option<(&'static str, &'static str)> {
+    if object.kind.trim().is_empty() {
+        return Some(("tool_choice.type", "must not be empty"));
+    }
+
+    match object.kind.as_str() {
+        "function" | "custom" => {
+            if object
+                .name
+                .as_deref()
+                .is_none_or(|name| name.trim().is_empty())
+            {
+                return Some(("tool_choice.name", "is required for this tool type"));
+            }
+        }
+        "mcp" => {
+            if object
+                .server_label
+                .as_deref()
+                .is_none_or(|label| label.trim().is_empty())
+            {
+                return Some(("tool_choice.server_label", "is required for mcp"));
+            }
+        }
+        "allowed_tools" => {
+            if object
+                .mode
+                .as_deref()
+                .is_none_or(|mode| mode.trim().is_empty())
+            {
+                return Some(("tool_choice.mode", "is required for allowed_tools"));
+            }
+            if object.tools.is_none() {
+                return Some(("tool_choice.tools", "is required for allowed_tools"));
+            }
+        }
+        _ => {}
+    }
+
+    None
 }
 
 /// Conversation reference: an id string or an object carrying the id.
@@ -204,7 +404,7 @@ pub struct InputItem {
     pub arguments: Option<String>,
     /// Function call output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output: Option<Value>,
+    pub output: Option<FunctionCallOutput>,
     /// Reasoning summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<Vec<SummaryText>>,
@@ -257,12 +457,25 @@ pub struct InputPart {
     /// Inline file data.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_data: Option<String>,
+    /// File URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_url: Option<String>,
     /// File name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filename: Option<String>,
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// Output of a function call: plain text or input content parts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FunctionCallOutput {
+    /// Plain text output.
+    Text(String),
+    /// Input content parts.
+    Items(Vec<InputPart>),
 }
 
 /// One tool definition. The specification defines more than ten tool types: function,
@@ -308,7 +521,7 @@ pub struct Response {
     pub output: Vec<OutputItem>,
     /// Error detail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<Value>,
+    pub error: Option<ResponseError>,
     /// Reason the response is incomplete.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incomplete_details: Option<IncompleteDetails>,
@@ -325,7 +538,7 @@ pub struct Response {
     pub previous_response_id: Option<String>,
     /// Reasoning configuration echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reasoning: Option<Value>,
+    pub reasoning: Option<Reasoning>,
     /// Whether storing was allowed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store: Option<bool>,
@@ -334,9 +547,9 @@ pub struct Response {
     pub temperature: Option<f64>,
     /// Output text configuration echoed from the request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<Value>,
+    pub text: Option<TextConfig>,
     /// Tool selection echoed from the request.
-    pub tool_choice: Value,
+    pub tool_choice: ToolChoice,
     /// Tool list echoed from the request.
     pub tools: Vec<Tool>,
     /// Nucleus sampling threshold echoed from the request.

@@ -5,6 +5,16 @@
   "status": "completed",
   "model": "gpt-5.4",
   "instructions": "be terse",
+  "reasoning": {
+    "effort": "low",
+    "summary": "auto"
+  },
+  "text": {
+    "format": {
+      "type": "text"
+    },
+    "verbosity": "medium"
+  },
   "parallel_tool_calls": false,
   "tool_choice": "auto",
   "tools": [],

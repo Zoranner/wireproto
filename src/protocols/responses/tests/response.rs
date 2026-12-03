@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::Error;
 use crate::protocols::responses::{
-    ITEM_FUNCTION_CALL, ITEM_MESSAGE, ITEM_REASONING, Instructions, Response,
+    ITEM_FUNCTION_CALL, ITEM_MESSAGE, ITEM_REASONING, Instructions, Response, ToolChoice,
 };
 
 const FULL: &str = include_str!("fixtures/response_body.synthetic.json");
@@ -15,6 +15,7 @@ fn decodes_output_items() {
 
     assert_eq!(response.id, "resp_1");
     assert_eq!(response.status.as_deref(), Some("completed"));
+    assert_eq!(response.tool_choice, ToolChoice::Mode("auto".to_owned()));
     assert_eq!(response.output.len(), 3);
     assert_eq!(response.output[0].kind, ITEM_REASONING);
     assert_eq!(
@@ -48,6 +49,52 @@ fn decodes_text_instructions() {
     assert_eq!(
         response.instructions,
         Some(Instructions::Text("be terse".to_owned()))
+    );
+}
+
+#[test]
+fn decodes_text_and_reasoning_config() {
+    let response = Response::from_slice(FULL.as_bytes()).expect("fixture decodes");
+
+    assert_eq!(
+        response
+            .reasoning
+            .as_ref()
+            .and_then(|reasoning| reasoning.effort.as_deref()),
+        Some("low")
+    );
+    assert_eq!(
+        response
+            .text
+            .as_ref()
+            .and_then(|text| text.format.as_ref())
+            .map(|format| format.kind.as_str()),
+        Some("text")
+    );
+    assert_eq!(
+        response
+            .text
+            .as_ref()
+            .and_then(|text| text.verbosity.as_deref()),
+        Some("medium")
+    );
+}
+
+#[test]
+fn decodes_response_error() {
+    let response = Response::from_slice(
+        br#"{"id":"resp","object":"response","created_at":1,"status":"failed","model":"m","parallel_tool_calls":false,"tool_choice":"auto","tools":[],"output":[],"error":{"code":"server_error","message":"boom","param":"input","type":"upstream","x_trace":"fixture"}}"#,
+    )
+    .expect("response decodes");
+    let error = response.error.as_ref().expect("error present");
+
+    assert_eq!(error.code.as_deref(), Some("server_error"));
+    assert_eq!(error.message.as_deref(), Some("boom"));
+    assert_eq!(error.param.as_deref(), Some("input"));
+    assert_eq!(error.kind.as_deref(), Some("upstream"));
+    assert_eq!(
+        error.extra.get("x_trace").and_then(Value::as_str),
+        Some("fixture")
     );
 }
 
@@ -149,4 +196,14 @@ fn rejects_missing_response_tool_fields() {
             "missing {field} is a JSON error"
         );
     }
+}
+
+#[test]
+fn rejects_incomplete_response_tool_choice() {
+    let error = Response::from_slice(
+        br#"{"id":"resp","object":"response","created_at":1,"model":"m","parallel_tool_calls":false,"tool_choice":{"type":"function"},"tools":[],"output":[]}"#,
+    )
+    .expect_err("function tool choice requires a name");
+
+    assert!(matches!(error, Error::Json(_)));
 }
