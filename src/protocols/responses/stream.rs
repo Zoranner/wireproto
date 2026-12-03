@@ -4,6 +4,8 @@
 //! event: `type` keeps the event name, common fields are modelled, and the rest goes to
 //! `extra`. The stream ends with `response.completed`, `response.failed`, or
 //! `response.incomplete`; there is no `[DONE]` marker.
+//!
+//! The error event fields follow `response_error_event.py`, read on 2026-12-03.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -60,9 +62,15 @@ pub struct StreamEvent {
     /// Complete text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// Error detail.
+    /// Error code, carried by the `error` event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<Value>,
+    pub code: Option<String>,
+    /// Error message, carried by the `error` event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Error parameter, carried by the `error` event.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param: Option<String>,
     /// Fields without a model, preserved as-is.
     #[serde(flatten)]
     pub extra: Map<String, Value>,

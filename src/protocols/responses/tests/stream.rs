@@ -1,7 +1,7 @@
 //! Event stream decoding.
 
 use crate::protocols::responses::{
-    EVENT_COMPLETED, EVENT_OUTPUT_TEXT_DELTA, EVENT_OUTPUT_TEXT_DONE, StreamEvent,
+    EVENT_COMPLETED, EVENT_ERROR, EVENT_OUTPUT_TEXT_DELTA, EVENT_OUTPUT_TEXT_DONE, StreamEvent,
 };
 use crate::sse;
 
@@ -56,6 +56,20 @@ fn keeps_unknown_event_fields() {
 
     assert_eq!(event.kind, "response.custom");
     assert!(event.extra.contains_key("opaque"));
+}
+
+#[test]
+fn decodes_error_event_fields() {
+    let event = StreamEvent::from_data(
+        r#"{"type":"error","sequence_number":4,"code":"server_error","message":"boom","param":"input"}"#,
+    )
+    .expect("error event decodes");
+
+    assert_eq!(event.kind, EVENT_ERROR);
+    assert_eq!(event.sequence_number, Some(4));
+    assert_eq!(event.code.as_deref(), Some("server_error"));
+    assert_eq!(event.message.as_deref(), Some("boom"));
+    assert_eq!(event.param.as_deref(), Some("input"));
 }
 
 #[test]
