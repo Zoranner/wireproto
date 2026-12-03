@@ -39,11 +39,13 @@ protocol modules    chat_completions / responses / messages / gemini / openai_im
 | 文件 | 内容 |
 |:---|:---|
 | `mod.rs` | `Request` / `Response` / 内容片段 / 协议枚举 |
-| `stream.rs` | `StreamEvent` 与累加器；无流式的协议不建此文件 |
+| `stream.rs` | `StreamEvent`；只有终止事件不携带完整结果时才包含累加器 |
 | `error.rs` | 该协议的错误体结构 |
-| `headers.rs` | 规范要求的头名常量 |
+| `headers.rs` | 协议拥有的头名常量；传输层拥有时省略 |
 | `validate.rs` | 规范约束检查，可选 |
 | `tests/` | fixture 驱动的测试 |
+
+OpenAI 协议面见 `docs/specs/2026-12-03-openai-protocol-surface-design.md`。
 
 对外入口命名统一：`Request`、`Response`、`StreamEvent`、`ErrorBody`、`validate`。形状各写各的，名字保持一致。
 

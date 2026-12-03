@@ -39,11 +39,13 @@ Each protocol gets its own directory:
 | file | content |
 |:---|:---|
 | `mod.rs` | `Request` / `Response` / content parts / protocol enumerations |
-| `stream.rs` | `StreamEvent` and the accumulator; omitted when the protocol has no streaming |
+| `stream.rs` | `StreamEvent`; includes an accumulator only when the terminal event does not carry the complete result |
 | `error.rs` | the protocol's error body |
-| `headers.rs` | header-name constants the specification requires |
+| `headers.rs` | header-name constants owned by the protocol; omitted when transport owns them |
 | `validate.rs` | specification constraints, optional |
 | `tests/` | fixture-driven tests |
+
+The OpenAI surface is specified in `docs/specs/2026-12-03-openai-protocol-surface-design.md`.
 
 Public entry names stay consistent: `Request`, `Response`, `StreamEvent`, `ErrorBody`, `validate`. Shapes vary per protocol; names do not.
 
