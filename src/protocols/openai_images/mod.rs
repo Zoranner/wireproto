@@ -33,6 +33,79 @@ mod validate;
 pub use stream::{EVENT_COMPLETED, EVENT_PARTIAL_IMAGE, StreamEvent};
 pub use validate::validate;
 
+/// Non-normative observation of Images JSON bodies.
+///
+/// Results retain source ranges and cannot enter protocol encoders.
+///
+/// ```rust
+/// use wireproto::observe::{Captured, FieldState, Limits};
+/// use wireproto::protocols::openai_images::observation;
+///
+/// let bytes = br#"{"data":[{"b64_json":"AA=="}],"quality":"high"}"#;
+/// let captured = Captured::borrowed(bytes);
+/// let observed = observation::response(&captured, Limits::default());
+/// assert_eq!(
+///     observed.field("created").unwrap().state(),
+///     FieldState::MissingRequired
+/// );
+/// assert_eq!(observed.field("quality").unwrap().state(), FieldState::Decoded);
+/// ```
+pub mod observation {
+    use crate::observe;
+
+    /// Observes an image-generation request without making it encodable.
+    pub fn request<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::GenerationRequest> {
+        observe::observe::<super::GenerationRequest>(captured, limits)
+    }
+
+    /// Observes an image-generation response without making it encodable.
+    ///
+    /// A response without the required creation time can still expose independent
+    /// image data and report the missing field.
+    pub fn response<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::GenerationResponse> {
+        observe::observe::<super::GenerationResponse>(captured, limits)
+    }
+
+    /// Observes the JSON body of one image-generation stream event.
+    pub fn event<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::StreamEvent> {
+        let mut observed = observe::observe::<super::StreamEvent>(captured, limits);
+        if let Some(kind) = observed
+            .field("kind")
+            .and_then(|field| field.value::<String>().cloned())
+        {
+            if kind != super::EVENT_PARTIAL_IMAGE && kind != super::EVENT_COMPLETED {
+                observed.report_unmodeled_field("kind", "recognized event kind");
+            }
+        }
+        observed
+    }
+
+    /// Observes an error response body without making it encodable.
+    pub fn error<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::ErrorBody> {
+        observe::observe::<super::ErrorBody>(captured, limits)
+    }
+
+    /// Observes an error detail object without making it encodable.
+    pub fn error_detail<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::ErrorDetail> {
+        observe::observe::<super::ErrorDetail>(captured, limits)
+    }
+}
+
 /// `POST /images/generations`
 pub const GENERATIONS_PATH: &str = "/images/generations";
 

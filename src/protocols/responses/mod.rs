@@ -43,6 +43,111 @@ pub use stream::{
 };
 pub use validate::validate;
 
+/// Non-normative observation of Responses payloads.
+///
+/// Results retain source ranges and have no protocol encoding entry. The functions
+/// accept complete JSON bodies; stream events receive the bytes of their interpreted
+/// `data` field.
+///
+/// ```rust
+/// use wireproto::observe::{Captured, FieldState, Limits};
+/// use wireproto::protocols::responses::observation;
+///
+/// let body = br#"{"id":"resp_1","metadata":["upstream"]}"#;
+/// let captured = Captured::borrowed(body);
+/// let observed = observation::response(&captured, Limits::default());
+/// assert_eq!(observed.field("id").unwrap().state(), FieldState::Decoded);
+/// assert_eq!(
+///     observed.field("output").unwrap().state(),
+///     FieldState::MissingRequired
+/// );
+/// ```
+pub mod observation {
+    use crate::observe;
+
+    /// Observes a complete request without requiring it to become a [`super::Request`].
+    pub fn request<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::Request> {
+        observe::observe::<super::Request>(captured, limits)
+    }
+
+    /// Observes a complete request assembled from client-owned byte chunks.
+    ///
+    /// Chunks are copied into one observation buffer up to the byte limit. Callers
+    /// forwarding unchanged bytes do not need this operation.
+    pub fn request_chunks<I, B>(
+        chunks: I,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'static, super::Request>
+    where
+        I: IntoIterator<Item = B>,
+        B: AsRef<[u8]>,
+    {
+        observe::observe_chunks::<super::Request, _, _>(chunks, limits)
+    }
+
+    /// Observes a complete response without making it an encodable protocol value.
+    ///
+    /// Field values use each field type's Serde implementation. A missing field or a
+    /// type mismatch does not prevent independent fields from being read.
+    pub fn response<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::Response> {
+        observe::observe::<super::Response>(captured, limits)
+    }
+
+    /// Observes the complete JSON body of one Responses stream event.
+    ///
+    /// SSE framing belongs to the stream layer. The supplied bytes contain the
+    /// interpreted event data, without `data` fields or their line framing.
+    pub fn event<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::StreamEvent> {
+        let mut observed = observe::observe::<super::StreamEvent>(captured, limits);
+        if let Some(kind) = observed
+            .field("kind")
+            .and_then(|field| field.value::<String>().cloned())
+        {
+            let known = matches!(
+                kind.as_str(),
+                super::EVENT_CREATED
+                    | super::EVENT_OUTPUT_ITEM_ADDED
+                    | super::EVENT_OUTPUT_ITEM_DONE
+                    | super::EVENT_OUTPUT_TEXT_DELTA
+                    | super::EVENT_OUTPUT_TEXT_DONE
+                    | super::EVENT_COMPLETED
+                    | super::EVENT_FAILED
+                    | super::EVENT_INCOMPLETE
+                    | super::EVENT_ERROR
+            );
+            if !known {
+                observed.report_unmodeled_field("kind", "recognized event kind");
+            }
+        }
+        observed
+    }
+
+    /// Observes an error response body without making it encodable.
+    pub fn error<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::ErrorBody> {
+        observe::observe::<super::ErrorBody>(captured, limits)
+    }
+
+    /// Observes an error detail object without making it encodable.
+    pub fn error_detail<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::ErrorDetail> {
+        observe::observe::<super::ErrorDetail>(captured, limits)
+    }
+}
+
 /// `POST /responses`
 pub const RESPONSES_PATH: &str = "/responses";
 /// `object` value of a response.

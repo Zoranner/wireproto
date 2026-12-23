@@ -11,13 +11,17 @@
 //! session state belong to the caller; canonical models and cross-protocol conversion
 //! live in the consumer.
 //!
+//! Strict protocol types define conformance. [`observe`] is a separate path for retaining
+//! bytes and reading modeled fields when a complete message cannot decode. Its results do
+//! not enter protocol encoders.
+//!
 //! Dependencies flow one way: protocol modules use the crate-level error type, and
 //! protocol modules stay independent of each other.
 
 pub mod error;
 pub mod frame;
 mod model_macro;
-mod observe;
+pub mod observe;
 pub mod protocols;
 pub mod sse;
 

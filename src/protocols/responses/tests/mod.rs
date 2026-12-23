@@ -4,6 +4,7 @@
 //! documentation**, not captured traffic.
 
 mod error_body;
+mod observation;
 mod request;
 mod response;
 mod stream;

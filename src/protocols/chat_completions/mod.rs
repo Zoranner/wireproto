@@ -30,6 +30,63 @@ pub use stream::{
 };
 pub use validate::validate;
 
+/// Non-normative observation of Chat Completions JSON bodies.
+///
+/// Results retain source ranges and cannot enter protocol encoders.
+///
+/// ```rust
+/// use wireproto::observe::{Captured, FieldState, Limits};
+/// use wireproto::protocols::chat_completions::observation;
+///
+/// let bytes = br#"{"id":"chatcmpl","object":"chat.completion","created":1,"model":"gpt","choices":[]}"#;
+/// let captured = Captured::borrowed(bytes);
+/// let observed = observation::response(&captured, Limits::default());
+/// assert_eq!(observed.field("model").unwrap().state(), FieldState::Decoded);
+/// ```
+pub mod observation {
+    use crate::observe;
+
+    /// Observes a request without making it encodable.
+    pub fn request<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::Request> {
+        observe::observe::<super::Request>(captured, limits)
+    }
+
+    /// Observes a non-streaming response without making it encodable.
+    pub fn response<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::Response> {
+        observe::observe::<super::Response>(captured, limits)
+    }
+
+    /// Observes the JSON body of one streamed chunk.
+    pub fn chunk<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::Chunk> {
+        observe::observe::<super::Chunk>(captured, limits)
+    }
+
+    /// Observes an error response body without making it encodable.
+    pub fn error<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::ErrorBody> {
+        observe::observe::<super::ErrorBody>(captured, limits)
+    }
+
+    /// Observes an error detail object without making it encodable.
+    pub fn error_detail<'content>(
+        captured: &crate::observe::Captured<'content>,
+        limits: crate::observe::Limits,
+    ) -> crate::observe::Observation<'content, super::ErrorDetail> {
+        observe::observe::<super::ErrorDetail>(captured, limits)
+    }
+}
+
 /// `POST /chat/completions`
 pub const COMPLETIONS_PATH: &str = "/chat/completions";
 /// `object` value of a non-streaming response.
