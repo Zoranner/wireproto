@@ -16,6 +16,7 @@
 
 pub mod error;
 pub mod frame;
+mod observe;
 pub mod protocols;
 pub mod sse;
 
