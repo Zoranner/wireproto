@@ -94,10 +94,65 @@ data: [DONE]
 }
 ```
 
+## 观察非规范报文
+
+```rust
+use wireproto::observe::{Captured, FieldState, Limits};
+use wireproto::protocols::responses::{Request, observation};
+
+let bytes = br#"{"model":"gpt-5.4","metadata":["upstream"]}"#;
+let captured = Captured::borrowed(bytes);
+let observed = observation::request(&captured, Limits::default());
+
+assert_eq!(observed.field("model").unwrap().state(), FieldState::Decoded);
+assert_eq!(observed.field("metadata").unwrap().state(), FieldState::TypeMismatch);
+assert!(Request::from_slice(bytes).is_err());
+```
+
+观察保留原输入供转发使用，并报告能够独立读取的字段及其位置。观察结果不能进入编码入口。修改后的报文仍需构造成严格协议类型并通过 `validate()`。
+
+响应和单个流事件的 JSON 正文使用同一组操作：
+
+```rust
+use wireproto::observe::{Captured, FieldState, Limits};
+use wireproto::protocols::responses::observation;
+
+let response = br#"{"id":"resp_1","metadata":["upstream"]}"#;
+let captured = Captured::borrowed(response);
+let observed = observation::response(&captured, Limits::default());
+assert_eq!(observed.field("id").unwrap().state(), FieldState::Decoded);
+assert_eq!(observed.field("output").unwrap().state(), FieldState::MissingRequired);
+
+let event = br#"{"type":"response.created","response":{"id":"resp_1"}}"#;
+let captured = Captured::borrowed(event);
+let observed = observation::event(&captured, Limits::default());
+assert_eq!(observed.field("kind").unwrap().state(), FieldState::Decoded);
+```
+
+SSE 事件把解释得到的 `data` 字节交给 `observation::event`。SSE 解码器和事件边界仍属于流处理层。
+
+也可以先在字节边界保留完整记录，再进入协议观察：
+
+```rust
+use wireproto::observe::Limits;
+use wireproto::protocols::responses::observation;
+use wireproto::sse::observation::Splitter;
+
+let transcript = b"data: {\"type\":\"response.created\"}\n\n";
+let mut splitter = Splitter::new(4096);
+let mut records = Vec::new();
+splitter.feed(transcript, |record| records.push(record));
+assert_eq!(records[0].wire(), Some(transcript.as_slice()));
+let data = records[0].data().unwrap().unwrap();
+let captured = wireproto::observe::Captured::owned(data.into_bytes());
+let event = observation::event(&captured, Limits::default());
+assert_eq!(event.field("kind").unwrap().state(), wireproto::observe::FieldState::Decoded);
+```
+
 ## 报文保真
 
 - 字段名与枚举取值取自官方类型定义，各模块文档记录来源与读取日期
-- 未建模的字段保存在 `extra`，编码时原样写回，转发一条报文不会丢字段
+- 未建模的字段保存在 `extra` 中并保留逻辑值；精确字节、重复成员和数字写法通过观察取得
 - 已知枚举是 `String` 配 `pub const` 常量，规范后来新增的取值照样解码
 - 内联图像与音频数据保持 base64 字符串
 
@@ -115,6 +170,8 @@ data: [DONE]
 | 流式累积 | `chat_completions::StreamAccumulator` | 按索引合并增量片段并给出完整结果 |
 | SSE 分帧 | `sse::Decoder` / `sse::encode` | 增量解码任意切片，输出标准 `text/event-stream` 文本 |
 | 帧 | `frame::Frame` | `Text` 与 `Binary` 两种线上帧，SSE 与 WebSocket 共用 |
+| 观察 | `observe::Captured` / `observe::Observation` | 保留字节、报告独立字段读取结果，不提供编码入口 |
+| SSE 观察 | `sse::observation::Splitter` / `Record` | 保留线上记录、报告保留限制并解释 `data`，不要求先解码协议事件 |
 | 错误 | `wireproto::Error` | 解码与校验报文时产生的 JSON、UTF-8 与约束错误 |
 
 Images 模块的报文类型按端点命名为 `GenerationRequest` 与 `GenerationResponse`。报文类型都实现 `Serialize` 与 `Deserialize`，可以用 `serde_json::from_value` 与 `to_value` 接进已有的 `Value` 流程。

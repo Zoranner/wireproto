@@ -94,10 +94,65 @@ data: [DONE]
 }
 ```
 
+Observe a body that contains fields outside the strict protocol model:
+
+```rust
+use wireproto::observe::{Captured, FieldState, Limits};
+use wireproto::protocols::responses::{Request, observation};
+
+let bytes = br#"{"model":"gpt-5.4","metadata":["upstream"]}"#;
+let captured = Captured::borrowed(bytes);
+let observed = observation::request(&captured, Limits::default());
+
+assert_eq!(observed.field("model").unwrap().state(), FieldState::Decoded);
+assert_eq!(observed.field("metadata").unwrap().state(), FieldState::TypeMismatch);
+assert!(Request::from_slice(bytes).is_err());
+```
+
+Observation keeps the input available for forwarding and reports independent fields and their locations. Its result cannot be encoded. Sending a changed message still requires a strict protocol value and `validate()`.
+
+Responses and individual stream-event JSON bodies use the same operations:
+
+```rust
+use wireproto::observe::{Captured, FieldState, Limits};
+use wireproto::protocols::responses::observation;
+
+let response = br#"{"id":"resp_1","metadata":["upstream"]}"#;
+let captured = Captured::borrowed(response);
+let observed = observation::response(&captured, Limits::default());
+assert_eq!(observed.field("id").unwrap().state(), FieldState::Decoded);
+assert_eq!(observed.field("output").unwrap().state(), FieldState::MissingRequired);
+
+let event = br#"{"type":"response.created","response":{"id":"resp_1"}}"#;
+let captured = Captured::borrowed(event);
+let observed = observation::event(&captured, Limits::default());
+assert_eq!(observed.field("kind").unwrap().state(), FieldState::Decoded);
+```
+
+For an SSE event, pass the interpreted `data` bytes to `observation::event`. The SSE decoder and event boundaries remain part of the stream layer.
+
+Records can also be retained at the byte boundary before protocol decoding:
+
+```rust
+use wireproto::observe::Limits;
+use wireproto::protocols::responses::observation;
+use wireproto::sse::observation::Splitter;
+
+let transcript = b"data: {\"type\":\"response.created\"}\n\n";
+let mut splitter = Splitter::new(4096);
+let mut records = Vec::new();
+splitter.feed(transcript, |record| records.push(record));
+assert_eq!(records[0].wire(), Some(transcript.as_slice()));
+let data = records[0].data().unwrap().unwrap();
+let captured = wireproto::observe::Captured::owned(data.into_bytes());
+let event = observation::event(&captured, Limits::default());
+assert_eq!(event.field("kind").unwrap().state(), wireproto::observe::FieldState::Decoded);
+```
+
 ## Message fidelity
 
 - Field names and enumeration values come from the official type definitions, and each module records its source and read date
-- Fields the crate does not model stay in `extra` and are written back unchanged, so a forwarded message loses nothing
+- Fields the crate does not model stay in `extra` and retain their logical values; exact bytes, duplicate members, and number spellings are available through observation
 - Known enumerations are `String` with `pub const` companions, so a value added to the specification later still decodes
 - Inline image and audio data stays a base64 string
 
@@ -115,6 +170,8 @@ data: [DONE]
 | Stream assembly | `chat_completions::StreamAccumulator` | Merges incremental fragments by index and returns the complete result |
 | SSE framing | `sse::Decoder` / `sse::encode` | Decodes any slice boundary incrementally and writes standard `text/event-stream` |
 | Frame | `frame::Frame` | `Text` and `Binary` frames shared by SSE and WebSocket |
+| Observation | `observe::Captured` / `observe::Observation` | Retains bytes, reports independent field reads, and has no encoding entry |
+| SSE observation | `sse::observation::Splitter` / `Record` | Retains wire records, reports retention limits, and interprets `data` without decoding a protocol event |
 | Errors | `wireproto::Error` | JSON, UTF-8, and validation failures raised while decoding or checking a message |
 
 The Images module names its message types `GenerationRequest` and `GenerationResponse`. Message types derive `Serialize` and `Deserialize`, so `serde_json::from_value` and `to_value` move them between the crate and an existing `Value` pipeline.

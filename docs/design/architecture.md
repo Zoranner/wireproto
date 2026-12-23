@@ -21,6 +21,14 @@ protocol modules    chat_completions / responses / messages / gemini / openai_im
 
 Dependencies flow one way: protocol modules use the shared layer, and the shared layer knows no protocol. Protocol modules stay independent of each other, which `tests/module_isolation.rs` enforces.
 
+## Observation
+
+Strict decoding and observation have separate results. Strict types, `from_slice`, `validate`, and encoding define protocol conformance. Observation retains bytes, locates JSON members, and reports independent field reads and constraints without requiring a complete protocol value. An observation result has no protocol encoding entry.
+
+Model declarations generate field presence, names, types, unknown-field ownership, and constraint entry points while Serde derives remain the serialization and deserialization implementation. A field observation invokes the same Rust field type's `Deserialize` implementation on that field's exact JSON range. Transforms that need their complete parent object remain available only through strict decoding and as retained text through observation.
+
+Exact bytes mean the bytes delivered to the observation boundary. Interpreted payloads such as the joined data of an SSE event have their own range and origin; they are not presented as one exact slice of the input stream. Observation limits affect analysis or retention only. Strict decoding and opaque forwarding do not inherit those limits.
+
 ## Shared-layer admission
 
 A capability enters the shared layer only when two or more protocols need it; otherwise it stays inside the protocol directory.
