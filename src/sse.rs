@@ -210,6 +210,247 @@ pub fn encode(event: &Event) -> String {
     out
 }
 
+fn decode_record_data(bytes: &[u8], strip_bom: bool) -> Result<Option<String>> {
+    let bytes = if strip_bom {
+        bytes.strip_prefix(&BOM).unwrap_or(bytes)
+    } else {
+        bytes
+    };
+    let mut data = String::new();
+    let mut has_data = false;
+    let mut start = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] != b'\r' && bytes[index] != b'\n' {
+            index += 1;
+            continue;
+        }
+        let end = index;
+        if bytes[index] == b'\r' && bytes.get(index + 1) == Some(&b'\n') {
+            index += 2;
+        } else {
+            index += 1;
+        }
+        let line = str::from_utf8(&bytes[start..end]).map_err(Error::Utf8)?;
+        if !line.is_empty() && !line.starts_with(':') {
+            let (field, value) = line.split_once(':').unwrap_or((line, ""));
+            if field == "data" {
+                if has_data {
+                    data.push('\n');
+                }
+                data.push_str(value.strip_prefix(' ').unwrap_or(value));
+                has_data = true;
+            }
+        }
+        start = index;
+    }
+    if start < bytes.len() {
+        let line = str::from_utf8(&bytes[start..]).map_err(Error::Utf8)?;
+        let (field, value) = line.split_once(':').unwrap_or((line, ""));
+        if field == "data" {
+            if has_data {
+                data.push('\n');
+            }
+            data.push_str(value.strip_prefix(' ').unwrap_or(value));
+            has_data = true;
+        }
+    }
+    Ok(has_data.then_some(data))
+}
+
+/// Observation of complete SSE records without semantic protocol decoding.
+///
+/// Callers forwarding unchanged bytes bypass this module. It allocates only for
+/// records selected for inspection and reports records whose length exceeded the
+/// configured retention limit.
+pub mod observation {
+    use super::decode_record_data;
+
+    /// Result state of one wire record.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum RecordState {
+        /// The record ended at a dispatch delimiter.
+        Complete,
+        /// End of input arrived before the record had a dispatch delimiter.
+        Incomplete,
+        /// A complete record exceeded the retention limit and was not retained.
+        NotRetained,
+        /// An unterminated record exceeded the retention limit and was not retained.
+        IncompleteNotRetained,
+    }
+
+    /// One byte-level SSE record.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Record {
+        wire: Option<Vec<u8>>,
+        state: RecordState,
+        strip_bom: bool,
+    }
+
+    impl Record {
+        /// Exact wire bytes when the record was retained.
+        pub fn wire(&self) -> Option<&[u8]> {
+            self.wire.as_deref()
+        }
+
+        /// Whether the record is complete, incomplete, or not retained.
+        pub fn state(&self) -> RecordState {
+            self.state
+        }
+
+        /// Interprets the SSE `data` fields without requiring a protocol decoder.
+        ///
+        /// Multiple data lines are joined with LF. The returned text is interpreted
+        /// payload, not a wire range.
+        pub fn data(&self) -> crate::Result<Option<String>> {
+            let Some(wire) = &self.wire else {
+                return Ok(None);
+            };
+            decode_record_data(wire, self.strip_bom)
+        }
+    }
+
+    /// Incremental splitter for observation records.
+    #[derive(Debug)]
+    pub struct Splitter {
+        max_record_bytes: usize,
+        buffer: Vec<u8>,
+        discarding: bool,
+        line_empty: bool,
+        skip_lf: bool,
+        pending_boundary: bool,
+        at_stream_start: bool,
+    }
+
+    impl Splitter {
+        /// Creates a splitter that retains records up to `max_record_bytes`.
+        pub fn new(max_record_bytes: usize) -> Self {
+            Self {
+                max_record_bytes,
+                buffer: Vec::new(),
+                discarding: false,
+                line_empty: true,
+                skip_lf: false,
+                pending_boundary: false,
+                at_stream_start: true,
+            }
+        }
+
+        /// Consumes a chunk and passes each completed record to `on_record`.
+        ///
+        /// A record may use bytes from multiple calls. At most the current retained
+        /// record occupies memory in the splitter. A retained record never grows beyond
+        /// the configured byte count.
+        pub fn feed(&mut self, chunk: &[u8], mut on_record: impl FnMut(Record)) {
+            for &byte in chunk {
+                self.byte(byte, &mut on_record);
+            }
+        }
+
+        /// Ends input, passing a retained unterminated tail when one exists.
+        pub fn finish(&mut self, mut on_record: impl FnMut(Record)) {
+            if self.pending_boundary {
+                self.emit(RecordState::Complete, &mut on_record);
+            } else if self.discarding || !self.buffer.is_empty() {
+                self.emit(RecordState::Incomplete, &mut on_record);
+            }
+            self.buffer.clear();
+            self.discarding = false;
+            self.line_empty = true;
+            self.skip_lf = false;
+            self.pending_boundary = false;
+        }
+
+        fn byte(&mut self, byte: u8, on_record: &mut impl FnMut(Record)) {
+            if self.pending_boundary {
+                if byte == b'\n' {
+                    self.append(byte);
+                    self.emit(RecordState::Complete, on_record);
+                    self.reset_record();
+                    return;
+                }
+                self.emit(RecordState::Complete, on_record);
+                self.reset_record();
+            }
+
+            if self.skip_lf {
+                self.skip_lf = false;
+                if byte == b'\n' {
+                    self.append(byte);
+                    return;
+                }
+            }
+
+            match byte {
+                b'\r' => {
+                    self.append(byte);
+                    if self.line_empty {
+                        self.pending_boundary = true;
+                    } else {
+                        self.line_empty = true;
+                        self.skip_lf = true;
+                    }
+                }
+                b'\n' if self.line_empty => {
+                    self.append(byte);
+                    self.emit(RecordState::Complete, on_record);
+                    self.reset_record();
+                }
+                b'\n' => {
+                    self.append(byte);
+                    self.line_empty = true;
+                }
+                _ => {
+                    self.append(byte);
+                    self.line_empty = false;
+                }
+            }
+        }
+
+        fn append(&mut self, byte: u8) {
+            if self.discarding {
+                return;
+            }
+            if self.buffer.len() >= self.max_record_bytes {
+                self.buffer.clear();
+                self.discarding = true;
+                return;
+            }
+            self.buffer.push(byte);
+        }
+
+        fn emit(&mut self, state: RecordState, on_record: &mut impl FnMut(Record)) {
+            if self.discarding {
+                let state = if state == RecordState::Incomplete {
+                    RecordState::IncompleteNotRetained
+                } else {
+                    RecordState::NotRetained
+                };
+                on_record(Record {
+                    wire: None,
+                    state,
+                    strip_bom: self.at_stream_start,
+                });
+                self.at_stream_start = false;
+                self.discarding = false;
+            } else {
+                on_record(Record {
+                    wire: Some(std::mem::take(&mut self.buffer)),
+                    state,
+                    strip_bom: self.at_stream_start,
+                });
+                self.at_stream_start = false;
+            }
+        }
+
+        fn reset_record(&mut self) {
+            self.line_empty = true;
+            self.skip_lf = false;
+            self.pending_boundary = false;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Decoder, Event, encode};
