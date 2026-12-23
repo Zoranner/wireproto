@@ -105,121 +105,51 @@ pub const RESPONSE_FORMAT_JSON_OBJECT: &str = "json_object";
 /// `response_format.type`: structured output.
 pub const RESPONSE_FORMAT_JSON_SCHEMA: &str = "json_schema";
 
-/// `/chat/completions` request body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Request {
-    /// Model ID. The crate keeps no model catalog.
-    pub model: String,
-    /// Conversation messages, at least one.
-    pub messages: Vec<Message>,
-    /// Return an event stream.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stream: Option<bool>,
-    /// Streaming options; apply when `stream` is true.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stream_options: Option<StreamOptions>,
-    /// Sampling temperature, 0..=2.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub temperature: Option<f64>,
-    /// Nucleus sampling threshold.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub top_p: Option<f64>,
-    /// Number of candidates.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub n: Option<u32>,
-    /// Stop sequences, a string or an array of strings.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stop: Option<Stop>,
-    /// Output token limit. The specification recommends `max_completion_tokens`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_tokens: Option<u32>,
-    /// Output token limit, including reasoning tokens.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_completion_tokens: Option<u32>,
-    /// Presence penalty, -2..=2.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub presence_penalty: Option<f64>,
-    /// Frequency penalty, -2..=2.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frequency_penalty: Option<f64>,
-    /// Per-token bias, keyed by token id; values -100..=100.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logit_bias: Option<BTreeMap<String, i32>>,
-    /// Return log probabilities.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logprobs: Option<bool>,
-    /// Number of top tokens per position.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub top_logprobs: Option<u32>,
-    /// Random seed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seed: Option<i64>,
-    /// Output format constraint.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub response_format: Option<ResponseFormat>,
-    /// Available tools.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<Tool>>,
-    /// Tool selection, a mode string or a named function.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tool_choice: Option<ToolChoice>,
-    /// Allow parallel tool calls.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parallel_tool_calls: Option<bool>,
-    /// Service tier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_tier: Option<String>,
-    /// Allow storing this output.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub store: Option<bool>,
-    /// Attached string metadata.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<BTreeMap<String, String>>,
-    /// Output modalities, for example `["text", "audio"]`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub modalities: Option<Vec<String>>,
-    /// Reasoning effort.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reasoning_effort: Option<String>,
-    /// Response verbosity.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verbosity: Option<String>,
-    /// Prompt cache key.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prompt_cache_key: Option<String>,
-    /// Safety identifier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub safety_identifier: Option<String>,
-    /// End-user identifier; deprecated.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user: Option<String>,
-    /// Deprecated function selection, preserved as-is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub function_call: Option<Value>,
-    /// Audio output parameters; required when `modalities` includes `audio`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub audio: Option<AudioParam>,
-    /// Deprecated function list; `tools` replaces it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub functions: Option<Vec<FunctionDefinition>>,
-    /// Content moderation configuration.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub moderation: Option<ModerationConfig>,
-    /// Static predicted output content.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prediction: Option<Prediction>,
-    /// Prompt cache options.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prompt_cache_options: Option<PromptCacheOptions>,
-    /// Prompt cache retention; deprecated, use `prompt_cache_options.ttl`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prompt_cache_retention: Option<String>,
-    /// Web search options.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub web_search_options: Option<WebSearchOptions>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// `/chat/completions` request body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Request {
+        required "model" [] { pub model: String, }
+        required "messages" [] { pub messages: Vec<Message>, }
+        optional "stream" [] { pub stream: Option<bool>, }
+        optional "stream_options" [] { pub stream_options: Option<StreamOptions>, }
+        optional "temperature" [] { pub temperature: Option<f64>, }
+        optional "top_p" [] { pub top_p: Option<f64>, }
+        optional "n" [] { pub n: Option<u32>, }
+        optional "stop" [] { pub stop: Option<Stop>, }
+        optional "max_tokens" [] { pub max_tokens: Option<u32>, }
+        optional "max_completion_tokens" [] { pub max_completion_tokens: Option<u32>, }
+        optional "presence_penalty" [] { pub presence_penalty: Option<f64>, }
+        optional "frequency_penalty" [] { pub frequency_penalty: Option<f64>, }
+        optional "logit_bias" [] { pub logit_bias: Option<BTreeMap<String, i32>>, }
+        optional "logprobs" [] { pub logprobs: Option<bool>, }
+        optional "top_logprobs" [] { pub top_logprobs: Option<u32>, }
+        optional "seed" [] { pub seed: Option<i64>, }
+        optional "response_format" [] { pub response_format: Option<ResponseFormat>, }
+        optional "tools" [] { pub tools: Option<Vec<Tool>>, }
+        optional "tool_choice" [] { pub tool_choice: Option<ToolChoice>, }
+        optional "parallel_tool_calls" [] { pub parallel_tool_calls: Option<bool>, }
+        optional "service_tier" [] { pub service_tier: Option<String>, }
+        optional "store" [] { pub store: Option<bool>, }
+        optional "metadata" [] { pub metadata: Option<BTreeMap<String, String>>, }
+        optional "modalities" [] { pub modalities: Option<Vec<String>>, }
+        optional "reasoning_effort" [] { pub reasoning_effort: Option<String>, }
+        optional "verbosity" [] { pub verbosity: Option<String>, }
+        optional "prompt_cache_key" [] { pub prompt_cache_key: Option<String>, }
+        optional "safety_identifier" [] { pub safety_identifier: Option<String>, }
+        optional "user" [] { pub user: Option<String>, }
+        optional "function_call" [] { pub function_call: Option<Value>, }
+        optional "audio" [] { pub audio: Option<AudioParam>, }
+        optional "functions" [] { pub functions: Option<Vec<FunctionDefinition>>, }
+        optional "moderation" [] { pub moderation: Option<ModerationConfig>, }
+        optional "prediction" [] { pub prediction: Option<Prediction>, }
+        optional "prompt_cache_options" [] { pub prompt_cache_options: Option<PromptCacheOptions>, }
+        optional "prompt_cache_retention" [] { pub prompt_cache_retention: Option<String>, }
+        optional "web_search_options" [] { pub web_search_options: Option<WebSearchOptions>, }
+        extension "extra" [] { pub extra: Map<String, Value>, }
+    }
+    checks = validate::field_constraint;
+    validate = validate;
 }
 
 /// Audio output parameters.
@@ -695,31 +625,48 @@ pub struct CustomToolCall {
     pub extra: Map<String, Value>,
 }
 
-/// `/chat/completions` non-streaming response body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Response {
-    /// Response id.
-    pub id: String,
-    /// Object type, usually `chat.completion`.
-    pub object: String,
-    /// Creation time as a Unix timestamp in seconds.
-    pub created: u64,
-    /// Model that produced the response.
-    pub model: String,
-    /// Candidate results.
-    pub choices: Vec<Choice>,
-    /// Token usage.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<Usage>,
-    /// Service tier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_tier: Option<String>,
-    /// Backend configuration fingerprint.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub system_fingerprint: Option<String>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// `/chat/completions` non-streaming response body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Response {
+        required "id" [] {
+            /// Response id.
+            pub id: String,
+        }
+        required "object" [] {
+            /// Object type, usually `chat.completion`.
+            pub object: String,
+        }
+        required "created" [] {
+            /// Creation time as a Unix timestamp in seconds.
+            pub created: u64,
+        }
+        required "model" [] {
+            /// Model that produced the response.
+            pub model: String,
+        }
+        required "choices" [] {
+            /// Candidate results.
+            pub choices: Vec<Choice>,
+        }
+        optional "usage" [] {
+            /// Token usage.
+            pub usage: Option<Usage>,
+        }
+        optional "service_tier" [] {
+            /// Service tier.
+            pub service_tier: Option<String>,
+        }
+        optional "system_fingerprint" [] {
+            /// Backend configuration fingerprint.
+            pub system_fingerprint: Option<String>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 /// One candidate result.

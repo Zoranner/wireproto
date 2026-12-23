@@ -42,34 +42,52 @@ impl StreamEvent {
     }
 }
 
-/// One streamed chunk.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Chunk {
-    /// Response id, stable within the stream.
-    pub id: String,
-    /// Object type, usually `chat.completion.chunk`.
-    pub object: String,
-    /// Creation time as a Unix timestamp in seconds.
-    pub created: u64,
-    /// Model that produced the response.
-    pub model: String,
-    /// Incremental candidates. With `include_usage`, the last chunk can carry an empty array.
-    pub choices: Vec<StreamChoice>,
-    /// Token usage, usually only on the last chunk.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<Usage>,
-    /// Service tier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_tier: Option<String>,
-    /// Backend configuration fingerprint.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub system_fingerprint: Option<String>,
-    /// Padding that normalizes chunk size.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub obfuscation: Option<String>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// One streamed chunk.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Chunk {
+        required "id" [] {
+            /// Response id, stable within the stream.
+            pub id: String,
+        }
+        required "object" [] {
+            /// Object type, usually `chat.completion.chunk`.
+            pub object: String,
+        }
+        required "created" [] {
+            /// Creation time as a Unix timestamp in seconds.
+            pub created: u64,
+        }
+        required "model" [] {
+            /// Model that produced the response.
+            pub model: String,
+        }
+        required "choices" [] {
+            /// Incremental candidates.
+            pub choices: Vec<StreamChoice>,
+        }
+        optional "usage" [] {
+            /// Token usage.
+            pub usage: Option<Usage>,
+        }
+        optional "service_tier" [] {
+            /// Service tier.
+            pub service_tier: Option<String>,
+        }
+        optional "system_fingerprint" [] {
+            /// Backend configuration fingerprint.
+            pub system_fingerprint: Option<String>,
+        }
+        optional "obfuscation" [] {
+            /// Padding that normalizes chunk size.
+            pub obfuscation: Option<String>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 /// One incremental candidate.

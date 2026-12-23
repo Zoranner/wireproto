@@ -16,15 +16,11 @@ use super::{Input, Request, TextConfig, ToolChoice, tool_choice_object_error};
 /// Absence of model and input is allowed by the API reference; other constraints
 /// stay with the caller.
 pub fn validate(request: &Request) -> Result<()> {
-    if let Some(model) = &request.model {
-        if model.trim().is_empty() {
-            return Err(Error::Validation {
-                field: "model",
-                message: "must not be empty",
-            });
-        }
-    }
+    crate::observe::model::Model::validate_constraints(request)
+}
 
+pub(super) fn check_constraints(request: &Request) -> Result<()> {
+    validate_model(&request.model)?;
     if let Some(input) = &request.input {
         let empty = match input {
             Input::Text(text) => text.trim().is_empty(),
@@ -37,68 +33,119 @@ pub fn validate(request: &Request) -> Result<()> {
             });
         }
     }
-
-    validate_range(
-        request.temperature,
-        0.0,
-        2.0,
-        "temperature",
-        "must be between 0 and 2",
-    )?;
-    validate_range(request.top_p, 0.0, 1.0, "top_p", "must be between 0 and 1")?;
-
-    if request.top_logprobs.is_some_and(|value| value > 20) {
-        return Err(Error::Validation {
-            field: "top_logprobs",
-            message: "must be between 0 and 20",
-        });
-    }
-
-    if request
-        .max_output_tokens
-        .is_some_and(|max_output_tokens| max_output_tokens < 16)
-    {
-        return Err(Error::Validation {
-            field: "max_output_tokens",
-            message: "must be at least 16",
-        });
-    }
-
+    validate_temperature(request.temperature)?;
+    validate_top_p(request.top_p)?;
+    validate_top_logprobs(request.top_logprobs)?;
+    validate_max_output_tokens(request.max_output_tokens)?;
     if request.stream_options.is_some() && request.stream != Some(true) {
         return Err(Error::Validation {
             field: "stream_options",
             message: "is only allowed when stream is true",
         });
     }
-
     if let Some(safety_identifier) = &request.safety_identifier {
-        if safety_identifier.chars().count() > 128 {
-            return Err(Error::Validation {
-                field: "safety_identifier",
-                message: "must be at most 128 characters",
-            });
-        }
+        validate_safety_identifier(safety_identifier.as_str())?;
     }
-
     if request.conversation.is_some() && request.previous_response_id.is_some() {
         return Err(Error::Validation {
             field: "conversation",
             message: "cannot be used with previous_response_id",
         });
     }
-
     if let Some(metadata) = &request.metadata {
         validate_metadata(metadata)?;
     }
-
     if let Some(text) = &request.text {
         validate_text(text)?;
     }
-
     if let Some(tool_choice) = &request.tool_choice {
         validate_tool_choice(tool_choice)?;
     }
 
+    Ok(())
+}
+
+pub(super) fn field_constraint(
+    name: &str,
+    decoded: &crate::observe::model::Decoded,
+) -> Option<Result<()>> {
+    match name {
+        "model" => decoded.downcast_ref::<Option<String>>().map(validate_model),
+        "temperature" => decoded
+            .downcast_ref::<Option<f64>>()
+            .map(|value| validate_temperature(*value)),
+        "top_p" => decoded
+            .downcast_ref::<Option<f64>>()
+            .map(|value| validate_top_p(*value)),
+        "top_logprobs" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_top_logprobs(*value)),
+        "max_output_tokens" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_max_output_tokens(*value)),
+        "safety_identifier" => decoded
+            .downcast_ref::<Option<String>>()
+            .map(|value| value.as_deref().map_or(Ok(()), validate_safety_identifier)),
+        "metadata" => decoded
+            .downcast_ref::<Option<BTreeMap<String, String>>>()
+            .map(|value| value.as_ref().map_or(Ok(()), validate_metadata)),
+        "text" => decoded
+            .downcast_ref::<Option<TextConfig>>()
+            .map(|value| value.as_ref().map_or(Ok(()), validate_text)),
+        "tool_choice" => decoded
+            .downcast_ref::<Option<ToolChoice>>()
+            .map(|value| value.as_ref().map_or(Ok(()), validate_tool_choice)),
+        _ => None,
+    }
+}
+
+fn validate_model(value: &Option<String>) -> Result<()> {
+    if let Some(model) = value {
+        if model.trim().is_empty() {
+            return Err(Error::Validation {
+                field: "model",
+                message: "must not be empty",
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_temperature(value: Option<f64>) -> Result<()> {
+    validate_range(value, 0.0, 2.0, "temperature", "must be between 0 and 2")
+}
+
+fn validate_top_p(value: Option<f64>) -> Result<()> {
+    validate_range(value, 0.0, 1.0, "top_p", "must be between 0 and 1")
+}
+
+fn validate_top_logprobs(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|value| value > 20) {
+        return Err(Error::Validation {
+            field: "top_logprobs",
+            message: "must be between 0 and 20",
+        });
+    }
+    Ok(())
+}
+
+fn validate_max_output_tokens(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|value| value < 16) {
+        return Err(Error::Validation {
+            field: "max_output_tokens",
+            message: "must be at least 16",
+        });
+    }
+    Ok(())
+}
+
+fn validate_safety_identifier(value: &str) -> Result<()> {
+    if value.chars().count() > 128 {
+        return Err(Error::Validation {
+            field: "safety_identifier",
+            message: "must be at most 128 characters",
+        });
+    }
     Ok(())
 }
 

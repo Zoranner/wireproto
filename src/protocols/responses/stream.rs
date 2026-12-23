@@ -32,48 +32,64 @@ pub const EVENT_INCOMPLETE: &str = "response.incomplete";
 /// Event: stream error.
 pub const EVENT_ERROR: &str = "error";
 
-/// One stream event.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct StreamEvent {
-    /// Event name, see `EVENT_*`; unknown events also decode.
-    #[serde(rename = "type")]
-    pub kind: String,
-    /// Event sequence number.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sequence_number: Option<u64>,
-    /// Complete response snapshot, carried by `response.*` events.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub response: Option<super::Response>,
-    /// Related item, carried by `response.output_item.*` events.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub item: Option<super::OutputItem>,
-    /// Item id.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub item_id: Option<String>,
-    /// Index of the output item in the array.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_index: Option<u32>,
-    /// Index of the content part in the array.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub content_index: Option<u32>,
-    /// Text delta.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delta: Option<String>,
-    /// Complete text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    /// Error code, carried by the `error` event.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
-    /// Error message, carried by the `error` event.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-    /// Error parameter, carried by the `error` event.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub param: Option<String>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// One stream event.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct StreamEvent {
+        required "type" [] {
+            /// Event name, see `EVENT_*`; unknown events also decode.
+            pub kind: String,
+        }
+        optional "sequence_number" [] {
+            /// Event sequence number.
+            pub sequence_number: Option<u64>,
+        }
+        optional "response" [] {
+            /// Complete response snapshot, carried by `response.*` events.
+            pub response: Option<super::Response>,
+        }
+        optional "item" [] {
+            /// Related item, carried by `response.output_item.*` events.
+            pub item: Option<super::OutputItem>,
+        }
+        optional "item_id" [] {
+            /// Item id.
+            pub item_id: Option<String>,
+        }
+        optional "output_index" [] {
+            /// Index of the output item in the array.
+            pub output_index: Option<u32>,
+        }
+        optional "content_index" [] {
+            /// Index of the content part in the array.
+            pub content_index: Option<u32>,
+        }
+        optional "delta" [] {
+            /// Text delta.
+            pub delta: Option<String>,
+        }
+        optional "text" [] {
+            /// Complete text.
+            pub text: Option<String>,
+        }
+        optional "code" [] {
+            /// Error code, carried by the `error` event.
+            pub code: Option<String>,
+        }
+        optional "message" [] {
+            /// Error message, carried by the `error` event.
+            pub message: Option<String>,
+        }
+        optional "param" [] {
+            /// Error parameter, carried by the `error` event.
+            pub param: Option<String>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 impl StreamEvent {

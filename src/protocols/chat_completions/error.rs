@@ -5,35 +5,49 @@ use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 
-/// Error response body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ErrorBody {
-    /// Error detail.
-    pub error: ErrorDetail,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// Error response body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct ErrorBody {
+        required "error" [] {
+            /// Error detail.
+            pub error: ErrorDetail,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
-/// Error detail. All four fields are `Option`, because error bodies come from many
-/// upstreams and gateways; a partial body still decodes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ErrorDetail {
-    /// Human-readable error description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-    /// Error category.
-    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
-    /// Related parameter name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub param: Option<String>,
-    /// Machine-readable error code.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// Error detail. All four fields are optional because error bodies come from many
+    /// upstreams and gateways; a partial body still decodes.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct ErrorDetail {
+        optional "message" [] {
+            /// Human-readable error description.
+            pub message: Option<String>,
+        }
+        optional "type" [] {
+            /// Error category.
+            pub kind: Option<String>,
+        }
+        optional "param" [] {
+            /// Related parameter name.
+            pub param: Option<String>,
+        }
+        optional "code" [] {
+            /// Machine-readable error code.
+            pub code: Option<String>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 impl ErrorBody {

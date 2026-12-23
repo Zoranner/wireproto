@@ -68,84 +68,113 @@ pub const CONTENT_INPUT_FILE: &str = "input_file";
 /// Content type: refusal.
 pub const CONTENT_REFUSAL: &str = "refusal";
 
-/// `/responses` request body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Request {
-    /// Model ID. Optional in the API reference; the crate keeps no model catalog.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model: Option<String>,
-    /// Input: a single text block or an array of items. Optional in the API reference.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input: Option<Input>,
-    /// System-level instructions.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub instructions: Option<String>,
-    /// Output token limit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_output_tokens: Option<u32>,
-    /// Sampling temperature.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub temperature: Option<f64>,
-    /// Nucleus sampling threshold.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub top_p: Option<f64>,
-    /// Number of most likely tokens to return at each token position.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub top_logprobs: Option<u32>,
-    /// Return an event stream.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stream: Option<bool>,
-    /// Options for streaming responses.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stream_options: Option<StreamOptions>,
-    /// Allow storing this result.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub store: Option<bool>,
-    /// Previous response to continue from.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub previous_response_id: Option<String>,
-    /// Available tools.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<Tool>>,
-    /// Tool selection.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tool_choice: Option<ToolChoice>,
-    /// Allow parallel tool calls.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parallel_tool_calls: Option<bool>,
-    /// Reasoning configuration.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reasoning: Option<Reasoning>,
-    /// Output text configuration.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<TextConfig>,
-    /// Truncation strategy.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub truncation: Option<String>,
-    /// Additional fields to return.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub include: Option<Vec<String>>,
-    /// Service tier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_tier: Option<String>,
-    /// Stable identifier for safety monitoring.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub safety_identifier: Option<String>,
-    /// Conversation this response belongs to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub conversation: Option<Conversation>,
-    /// End-user identifier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user: Option<String>,
-    /// Attached string metadata.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<BTreeMap<String, String>>,
-    /// Run in the background.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub background: Option<bool>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// `/responses` request body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Request {
+        optional "model" [] {
+            /// Model ID. Optional in the API reference; the crate keeps no model catalog.
+            pub model: Option<String>,
+        }
+        optional "input" [] {
+            /// Input: a single text block or an array of items. Optional in the API reference.
+            pub input: Option<Input>,
+        }
+        optional "instructions" [] {
+            /// System-level instructions.
+            pub instructions: Option<String>,
+        }
+        optional "max_output_tokens" [] {
+            /// Output token limit.
+            pub max_output_tokens: Option<u32>,
+        }
+        optional "temperature" [] {
+            /// Sampling temperature.
+            pub temperature: Option<f64>,
+        }
+        optional "top_p" [] {
+            /// Nucleus sampling threshold.
+            pub top_p: Option<f64>,
+        }
+        optional "top_logprobs" [] {
+            /// Number of most likely tokens to return at each token position.
+            pub top_logprobs: Option<u32>,
+        }
+        optional "stream" [] {
+            /// Return an event stream.
+            pub stream: Option<bool>,
+        }
+        optional "stream_options" [] {
+            /// Options for streaming responses.
+            pub stream_options: Option<StreamOptions>,
+        }
+        optional "store" [] {
+            /// Allow storing this result.
+            pub store: Option<bool>,
+        }
+        optional "previous_response_id" [] {
+            /// Previous response to continue from.
+            pub previous_response_id: Option<String>,
+        }
+        optional "tools" [] {
+            /// Available tools.
+            pub tools: Option<Vec<Tool>>,
+        }
+        optional "tool_choice" [] {
+            /// Tool selection.
+            pub tool_choice: Option<ToolChoice>,
+        }
+        optional "parallel_tool_calls" [] {
+            /// Allow parallel tool calls.
+            pub parallel_tool_calls: Option<bool>,
+        }
+        optional "reasoning" [] {
+            /// Reasoning configuration.
+            pub reasoning: Option<Reasoning>,
+        }
+        optional "text" [] {
+            /// Output text configuration.
+            pub text: Option<TextConfig>,
+        }
+        optional "truncation" [] {
+            /// Truncation strategy.
+            pub truncation: Option<String>,
+        }
+        optional "include" [] {
+            /// Additional fields to return.
+            pub include: Option<Vec<String>>,
+        }
+        optional "service_tier" [] {
+            /// Service tier.
+            pub service_tier: Option<String>,
+        }
+        optional "safety_identifier" [] {
+            /// Stable identifier for safety monitoring.
+            pub safety_identifier: Option<String>,
+        }
+        optional "conversation" [] {
+            /// Conversation this response belongs to.
+            pub conversation: Option<Conversation>,
+        }
+        optional "user" [] {
+            /// End-user identifier.
+            pub user: Option<String>,
+        }
+        optional "metadata" [] {
+            /// Attached string metadata.
+            pub metadata: Option<BTreeMap<String, String>>,
+        }
+        optional "background" [] {
+            /// Run in the background.
+            pub background: Option<bool>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    checks = validate::field_constraint;
+    validate = validate::check_constraints;
 }
 
 /// Options for streaming responses.
@@ -503,76 +532,112 @@ pub struct Tool {
     pub extra: Map<String, Value>,
 }
 
-/// `/responses` response body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Response {
-    /// Response id.
-    pub id: String,
-    /// Object type, usually `response`.
-    pub object: String,
-    /// Creation time as a Unix timestamp in seconds.
-    pub created_at: u64,
-    /// Status, for example `completed`, `in_progress`, `incomplete`, or `failed`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<String>,
-    /// Model that produced the response.
-    pub model: String,
-    /// Output items.
-    pub output: Vec<OutputItem>,
-    /// Error detail.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<ResponseError>,
-    /// Reason the response is incomplete.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub incomplete_details: Option<IncompleteDetails>,
-    /// System-level instructions echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub instructions: Option<Instructions>,
-    /// Output token limit echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_output_tokens: Option<u32>,
-    /// Allow parallel tool calls.
-    pub parallel_tool_calls: bool,
-    /// Previous response this one continues from.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub previous_response_id: Option<String>,
-    /// Reasoning configuration echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reasoning: Option<Reasoning>,
-    /// Whether storing was allowed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub store: Option<bool>,
-    /// Sampling temperature echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub temperature: Option<f64>,
-    /// Output text configuration echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<TextConfig>,
-    /// Tool selection echoed from the request.
-    pub tool_choice: ToolChoice,
-    /// Tool list echoed from the request.
-    pub tools: Vec<Tool>,
-    /// Nucleus sampling threshold echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub top_p: Option<f64>,
-    /// Truncation strategy echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub truncation: Option<String>,
-    /// Token usage.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<Usage>,
-    /// End-user identifier echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user: Option<String>,
-    /// Attached string metadata echoed from the request.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<BTreeMap<String, String>>,
-    /// Service tier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service_tier: Option<String>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// `/responses` response body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Response {
+        required "id" [] {
+            /// Response id.
+            pub id: String,
+        }
+        required "object" [] {
+            /// Object type, usually `response`.
+            pub object: String,
+        }
+        required "created_at" [] {
+            /// Creation time as a Unix timestamp in seconds.
+            pub created_at: u64,
+        }
+        optional "status" [] {
+            /// Status, for example `completed`, `in_progress`, `incomplete`, or `failed`.
+            pub status: Option<String>,
+        }
+        required "model" [] {
+            /// Model that produced the response.
+            pub model: String,
+        }
+        required "output" [] {
+            /// Output items.
+            pub output: Vec<OutputItem>,
+        }
+        optional "error" [] {
+            /// Error detail.
+            pub error: Option<ResponseError>,
+        }
+        optional "incomplete_details" [] {
+            /// Reason the response is incomplete.
+            pub incomplete_details: Option<IncompleteDetails>,
+        }
+        optional "instructions" [] {
+            /// System-level instructions echoed from the request.
+            pub instructions: Option<Instructions>,
+        }
+        optional "max_output_tokens" [] {
+            /// Output token limit echoed from the request.
+            pub max_output_tokens: Option<u32>,
+        }
+        required "parallel_tool_calls" [] {
+            /// Allow parallel tool calls.
+            pub parallel_tool_calls: bool,
+        }
+        optional "previous_response_id" [] {
+            /// Previous response this one continues from.
+            pub previous_response_id: Option<String>,
+        }
+        optional "reasoning" [] {
+            /// Reasoning configuration echoed from the request.
+            pub reasoning: Option<Reasoning>,
+        }
+        optional "store" [] {
+            /// Whether storing was allowed.
+            pub store: Option<bool>,
+        }
+        optional "temperature" [] {
+            /// Sampling temperature echoed from the request.
+            pub temperature: Option<f64>,
+        }
+        optional "text" [] {
+            /// Output text configuration echoed from the request.
+            pub text: Option<TextConfig>,
+        }
+        required "tool_choice" [] {
+            /// Tool selection echoed from the request.
+            pub tool_choice: ToolChoice,
+        }
+        required "tools" [] {
+            /// Tool list echoed from the request.
+            pub tools: Vec<Tool>,
+        }
+        optional "top_p" [] {
+            /// Nucleus sampling threshold echoed from the request.
+            pub top_p: Option<f64>,
+        }
+        optional "truncation" [] {
+            /// Truncation strategy echoed from the request.
+            pub truncation: Option<String>,
+        }
+        optional "usage" [] {
+            /// Token usage.
+            pub usage: Option<Usage>,
+        }
+        optional "user" [] {
+            /// End-user identifier echoed from the request.
+            pub user: Option<String>,
+        }
+        optional "metadata" [] {
+            /// Attached string metadata echoed from the request.
+            pub metadata: Option<BTreeMap<String, String>>,
+        }
+        optional "service_tier" [] {
+            /// Service tier.
+            pub service_tier: Option<String>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 /// Reason the response is incomplete.

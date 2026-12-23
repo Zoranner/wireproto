@@ -17,26 +17,9 @@ use super::{
 /// constraints, and transparent background formats. Model-specific combinations
 /// stay with the caller.
 pub fn validate(request: &GenerationRequest) -> Result<()> {
-    if request.model.trim().is_empty() {
-        return Err(Error::Validation {
-            field: "model",
-            message: "must not be empty",
-        });
-    }
+    validate_model(&request.model)?;
 
-    if request.prompt.trim().is_empty() {
-        return Err(Error::Validation {
-            field: "prompt",
-            message: "must not be empty",
-        });
-    }
-
-    if request.prompt.chars().count() > 32_000 {
-        return Err(Error::Validation {
-            field: "prompt",
-            message: "must be at most 32000 characters",
-        });
-    }
+    validate_prompt(&request.prompt)?;
 
     if request.partial_images.is_some_and(|value| value > 3) {
         return Err(Error::Validation {
@@ -45,44 +28,15 @@ pub fn validate(request: &GenerationRequest) -> Result<()> {
         });
     }
 
-    if request
-        .frame_count
-        .is_some_and(|value| !(2..=16).contains(&value))
-    {
-        return Err(Error::Validation {
-            field: "frame_count",
-            message: "must be between 2 and 16",
-        });
-    }
+    validate_frame_count(request.frame_count)?;
+    validate_output_compression(request.output_compression)?;
 
-    if request.output_compression.is_some_and(|value| value > 100) {
-        return Err(Error::Validation {
-            field: "output_compression",
-            message: "must be between 0 and 100",
-        });
-    }
+    validate_n(request.n)?;
 
-    if request.n.is_some_and(|value| !(1..=10).contains(&value)) {
-        return Err(Error::Validation {
-            field: "n",
-            message: "must be between 1 and 10",
-        });
-    }
-
-    if request.frame_duration_ms.is_some_and(|value| value < 20) {
-        return Err(Error::Validation {
-            field: "frame_duration_ms",
-            message: "must be at least 20",
-        });
-    }
+    validate_frame_duration(request.frame_duration_ms)?;
 
     if let Some(safety_identifier) = &request.safety_identifier {
-        if safety_identifier.chars().count() > 128 {
-            return Err(Error::Validation {
-                field: "safety_identifier",
-                message: "must be at most 128 characters",
-            });
-        }
+        validate_safety_identifier(safety_identifier)?;
     }
 
     if let Some(svg) = &request.svg {
@@ -188,5 +142,120 @@ pub fn validate(request: &GenerationRequest) -> Result<()> {
         }
     }
 
+    Ok(())
+}
+
+pub(super) fn field_constraint(
+    name: &str,
+    decoded: &crate::observe::model::Decoded,
+) -> Option<Result<()>> {
+    match name {
+        "model" => decoded
+            .downcast_ref::<String>()
+            .map(|value| validate_model(value)),
+        "n" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_n(*value)),
+        "prompt" => decoded
+            .downcast_ref::<String>()
+            .map(|value| validate_prompt(value)),
+        "partial_images" => decoded.downcast_ref::<Option<u32>>().map(|value| {
+            if value.is_some_and(|value| value > 3) {
+                return Err(Error::Validation {
+                    field: "partial_images",
+                    message: "must be between 0 and 3",
+                });
+            }
+            Ok(())
+        }),
+        "frame_count" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_frame_count(*value)),
+        "output_compression" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_output_compression(*value)),
+        "frame_duration_ms" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_frame_duration(*value)),
+        "safety_identifier" => decoded
+            .downcast_ref::<Option<String>>()
+            .map(|value| value.as_deref().map_or(Ok(()), validate_safety_identifier)),
+        _ => None,
+    }
+}
+
+fn validate_model(value: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(Error::Validation {
+            field: "model",
+            message: "must not be empty",
+        });
+    }
+    Ok(())
+}
+
+fn validate_prompt(value: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(Error::Validation {
+            field: "prompt",
+            message: "must not be empty",
+        });
+    }
+    if value.chars().count() > 32_000 {
+        return Err(Error::Validation {
+            field: "prompt",
+            message: "must be at most 32000 characters",
+        });
+    }
+    Ok(())
+}
+
+fn validate_n(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|value| !(1..=10).contains(&value)) {
+        return Err(Error::Validation {
+            field: "n",
+            message: "must be between 1 and 10",
+        });
+    }
+    Ok(())
+}
+
+fn validate_frame_count(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|value| !(2..=16).contains(&value)) {
+        return Err(Error::Validation {
+            field: "frame_count",
+            message: "must be between 2 and 16",
+        });
+    }
+    Ok(())
+}
+
+fn validate_output_compression(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|value| value > 100) {
+        return Err(Error::Validation {
+            field: "output_compression",
+            message: "must be between 0 and 100",
+        });
+    }
+    Ok(())
+}
+
+fn validate_frame_duration(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|value| value < 20) {
+        return Err(Error::Validation {
+            field: "frame_duration_ms",
+            message: "must be at least 20",
+        });
+    }
+    Ok(())
+}
+
+fn validate_safety_identifier(value: &str) -> Result<()> {
+    if value.chars().count() > 128 {
+        return Err(Error::Validation {
+            field: "safety_identifier",
+            message: "must be at most 128 characters",
+        });
+    }
     Ok(())
 }

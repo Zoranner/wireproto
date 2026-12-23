@@ -98,68 +98,93 @@ pub const OUTPUT_FORMAT_GIF: &str = "gif";
 /// `output_format`: SVG.
 pub const OUTPUT_FORMAT_SVG: &str = "svg";
 
-/// `/images/generations` request body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct GenerationRequest {
-    /// Text description of the desired image. The specification allows up to 32000
-    /// characters; `validate()` enforces the limit.
-    pub prompt: String,
-    /// Model name. The specification requires it; the crate keeps no model catalog.
-    pub model: String,
-    /// Number of images.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub n: Option<u32>,
-    /// Dimensions, see `SIZE_*`. Newer models also accept `widthxheight`, so the field stays a string.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<String>,
-    /// Quality, see `QUALITY_*`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quality: Option<String>,
-    /// Style, see `STYLE_*`. Legacy.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub style: Option<String>,
-    /// Return form, see `RESPONSE_FORMAT_*`. Legacy.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub response_format: Option<String>,
-    /// End-user identifier. Deprecated; `safety_identifier` replaces it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user: Option<String>,
-    /// Return an event stream.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stream: Option<bool>,
-    /// Number of partial images in the stream; the specification allows 0..=3.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub partial_images: Option<u32>,
-    /// Background, see `BACKGROUND_*`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub background: Option<String>,
-    /// Compute spent planning the image, see `COMPLEXITY_*`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub complexity: Option<String>,
-    /// Frame count for GIF output; the specification allows 2..=16.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frame_count: Option<u32>,
-    /// Frame duration for GIF output, in milliseconds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frame_duration_ms: Option<u32>,
-    /// Moderation strength, see `MODERATION_*`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub moderation: Option<String>,
-    /// Compression for WebP and JPEG; the specification allows 0..=100.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_compression: Option<u32>,
-    /// Output format, see `OUTPUT_FORMAT_*`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_format: Option<String>,
-    /// Safety identifier.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub safety_identifier: Option<String>,
-    /// Model selection for SVG output.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub svg: Option<SvgConfig>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// `/images/generations` request body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct GenerationRequest {
+        required "prompt" [] {
+            /// Text description of the desired image.
+            pub prompt: String,
+        }
+        required "model" [] {
+            /// Model name.
+            pub model: String,
+        }
+        optional "n" [] {
+            /// Number of images.
+            pub n: Option<u32>,
+        }
+        optional "size" [] {
+            /// Dimensions, see `SIZE_*`.
+            pub size: Option<String>,
+        }
+        optional "quality" [] {
+            /// Quality, see `QUALITY_*`.
+            pub quality: Option<String>,
+        }
+        optional "style" [] {
+            /// Style, see `STYLE_*`.
+            pub style: Option<String>,
+        }
+        optional "response_format" [] {
+            /// Return form, see `RESPONSE_FORMAT_*`.
+            pub response_format: Option<String>,
+        }
+        optional "user" [] {
+            /// End-user identifier.
+            pub user: Option<String>,
+        }
+        optional "stream" [] {
+            /// Return an event stream.
+            pub stream: Option<bool>,
+        }
+        optional "partial_images" [] {
+            /// Number of partial images in the stream.
+            pub partial_images: Option<u32>,
+        }
+        optional "background" [] {
+            /// Background, see `BACKGROUND_*`.
+            pub background: Option<String>,
+        }
+        optional "complexity" [] {
+            /// Compute spent planning the image.
+            pub complexity: Option<String>,
+        }
+        optional "frame_count" [] {
+            /// Frame count for GIF output.
+            pub frame_count: Option<u32>,
+        }
+        optional "frame_duration_ms" [] {
+            /// Frame duration for GIF output, in milliseconds.
+            pub frame_duration_ms: Option<u32>,
+        }
+        optional "moderation" [] {
+            /// Moderation strength.
+            pub moderation: Option<String>,
+        }
+        optional "output_compression" [] {
+            /// Compression for WebP and JPEG.
+            pub output_compression: Option<u32>,
+        }
+        optional "output_format" [] {
+            /// Output format, see `OUTPUT_FORMAT_*`.
+            pub output_format: Option<String>,
+        }
+        optional "safety_identifier" [] {
+            /// Safety identifier.
+            pub safety_identifier: Option<String>,
+        }
+        optional "svg" [] {
+            /// Model selection for SVG output.
+            pub svg: Option<SvgConfig>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    checks = validate::field_constraint;
+    validate = validate;
 }
 
 /// Model and reasoning settings for SVG output.
@@ -186,36 +211,48 @@ pub struct SvgReasoning {
     pub extra: Map<String, Value>,
 }
 
-/// `/images/generations` response body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct GenerationResponse {
-    /// Creation time as a Unix timestamp in seconds.
-    pub created: u64,
-    /// Generated images. The specification marks the field optional, so its absence does
-    /// not reject the body.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub data: Option<Vec<ImageData>>,
-    /// Background used for this generation.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub background: Option<String>,
-    /// Output format used for this generation.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_format: Option<String>,
-    /// Quality used for this generation.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quality: Option<String>,
-    /// Safety identifier used for this generation.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub safety_identifier: Option<String>,
-    /// Dimensions of this generation.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<String>,
-    /// Token usage.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<ImageUsage>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// `/images/generations` response body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct GenerationResponse {
+        required "created" [] {
+            /// Creation time as a Unix timestamp in seconds.
+            pub created: u64,
+        }
+        optional "data" [] {
+            /// Generated images.
+            pub data: Option<Vec<ImageData>>,
+        }
+        optional "background" [] {
+            /// Background used for this generation.
+            pub background: Option<String>,
+        }
+        optional "output_format" [] {
+            /// Output format used for this generation.
+            pub output_format: Option<String>,
+        }
+        optional "quality" [] {
+            /// Quality used for this generation.
+            pub quality: Option<String>,
+        }
+        optional "safety_identifier" [] {
+            /// Safety identifier used for this generation.
+            pub safety_identifier: Option<String>,
+        }
+        optional "size" [] {
+            /// Dimensions of this generation.
+            pub size: Option<String>,
+        }
+        optional "usage" [] {
+            /// Token usage.
+            pub usage: Option<ImageUsage>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 /// Token usage for image generation.
@@ -267,35 +304,49 @@ pub struct ImageData {
     pub extra: Map<String, Value>,
 }
 
-/// OpenAI-style error response body.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ErrorBody {
-    /// Error detail.
-    pub error: ErrorDetail,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// OpenAI-style error response body.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct ErrorBody {
+        required "error" [] {
+            /// Error detail.
+            pub error: ErrorDetail,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
-/// Error detail. All four fields are `Option`, because error bodies come from many
-/// upstreams and gateways; a partial body still decodes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ErrorDetail {
-    /// Human-readable error description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-    /// Error category.
-    #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<String>,
-    /// Related parameter name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub param: Option<String>,
-    /// Machine-readable error code.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code: Option<String>,
-    /// Fields without a model, preserved as-is.
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+crate::model_macro::protocol_model! {
+    /// Error detail. All four fields are optional because error bodies come from many
+    /// upstreams and gateways; a partial body still decodes.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct ErrorDetail {
+        optional "message" [] {
+            /// Human-readable error description.
+            pub message: Option<String>,
+        }
+        optional "type" [] {
+            /// Error category.
+            pub kind: Option<String>,
+        }
+        optional "param" [] {
+            /// Related parameter name.
+            pub param: Option<String>,
+        }
+        optional "code" [] {
+            /// Machine-readable error code.
+            pub code: Option<String>,
+        }
+        extension "extra" [] {
+            /// Fields without a model, preserved as-is.
+            pub extra: Map<String, Value>,
+        }
+    }
+    validate = !;
 }
 
 macro_rules! codec_methods {

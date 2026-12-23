@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use crate::error::{Error, Result};
 
-use super::{MODALITY_AUDIO, RESPONSE_FORMAT_JSON_SCHEMA, Request, Stop};
+use super::{
+    FunctionDefinition, MODALITY_AUDIO, Message, RESPONSE_FORMAT_JSON_SCHEMA, Request, Stop,
+};
 
 /// Checks the specification constraints. `from_slice` performs none of these, so a
 /// gateway can accept a message before judging it.
@@ -17,27 +19,11 @@ use super::{MODALITY_AUDIO, RESPONSE_FORMAT_JSON_SCHEMA, Request, Stop};
 /// `safety_identifier` at most 128 characters, metadata limits, and at most 128
 /// `functions`. Tool combinations and model-specific policy stay with the caller.
 pub fn validate(request: &Request) -> Result<()> {
-    if request.model.trim().is_empty() {
-        return Err(Error::Validation {
-            field: "model",
-            message: "must not be empty",
-        });
-    }
+    validate_model(&request.model)?;
 
-    if request.messages.is_empty() {
-        return Err(Error::Validation {
-            field: "messages",
-            message: "must not be empty",
-        });
-    }
+    validate_messages(&request.messages)?;
 
-    validate_range(
-        request.temperature,
-        0.0,
-        2.0,
-        "temperature",
-        "must be between 0 and 2",
-    )?;
+    validate_temperature(request.temperature)?;
     validate_range(
         request.presence_penalty,
         -2.0,
@@ -54,25 +40,12 @@ pub fn validate(request: &Request) -> Result<()> {
     )?;
 
     if let Some(logit_bias) = &request.logit_bias {
-        if logit_bias
-            .values()
-            .any(|value| !(-100..=100).contains(value))
-        {
-            return Err(Error::Validation {
-                field: "logit_bias",
-                message: "values must be between -100 and 100",
-            });
-        }
+        validate_logit_bias(logit_bias)?;
     }
 
     validate_range(request.top_p, 0.0, 1.0, "top_p", "must be between 0 and 1")?;
 
-    if request.n.is_some_and(|n| !(1..=128).contains(&n)) {
-        return Err(Error::Validation {
-            field: "n",
-            message: "must be between 1 and 128",
-        });
-    }
+    validate_n(request.n)?;
 
     if let Some(top_logprobs) = request.top_logprobs {
         if top_logprobs > 20 {
@@ -89,13 +62,8 @@ pub fn validate(request: &Request) -> Result<()> {
         }
     }
 
-    if let Some(Stop::Many(sequences)) = &request.stop {
-        if sequences.is_empty() || sequences.len() > 4 {
-            return Err(Error::Validation {
-                field: "stop",
-                message: "must contain between 1 and 4 sequences",
-            });
-        }
+    if let Some(stop) = &request.stop {
+        validate_stop(stop)?;
     }
 
     if request.stream_options.is_some() && request.stream != Some(true) {
@@ -129,29 +97,148 @@ pub fn validate(request: &Request) -> Result<()> {
     }
 
     if let Some(safety_identifier) = &request.safety_identifier {
-        if safety_identifier.chars().count() > 128 {
-            return Err(Error::Validation {
-                field: "safety_identifier",
-                message: "must be at most 128 characters",
-            });
-        }
+        validate_safety_identifier(safety_identifier)?;
     }
 
     if let Some(metadata) = &request.metadata {
         validate_metadata(metadata)?;
     }
 
-    if request
-        .functions
-        .as_ref()
-        .is_some_and(|functions| functions.len() > 128)
-    {
+    validate_functions(request.functions.as_deref())?;
+
+    Ok(())
+}
+
+pub(super) fn field_constraint(
+    name: &str,
+    decoded: &crate::observe::model::Decoded,
+) -> Option<Result<()>> {
+    match name {
+        "model" => decoded
+            .downcast_ref::<String>()
+            .map(|value| validate_model(value)),
+        "temperature" => decoded
+            .downcast_ref::<Option<f64>>()
+            .map(|value| validate_temperature(*value)),
+        "n" => decoded
+            .downcast_ref::<Option<u32>>()
+            .map(|value| validate_n(*value)),
+        "top_p" => decoded
+            .downcast_ref::<Option<f64>>()
+            .map(|value| validate_range(*value, 0.0, 1.0, "top_p", "must be between 0 and 1")),
+        "presence_penalty" => decoded.downcast_ref::<Option<f64>>().map(|value| {
+            validate_range(
+                *value,
+                -2.0,
+                2.0,
+                "presence_penalty",
+                "must be between -2 and 2",
+            )
+        }),
+        "frequency_penalty" => decoded.downcast_ref::<Option<f64>>().map(|value| {
+            validate_range(
+                *value,
+                -2.0,
+                2.0,
+                "frequency_penalty",
+                "must be between -2 and 2",
+            )
+        }),
+        "messages" => decoded
+            .downcast_ref::<Vec<Message>>()
+            .map(|value| validate_messages(value)),
+        "logit_bias" => decoded
+            .downcast_ref::<Option<BTreeMap<String, i32>>>()
+            .map(|value| value.as_ref().map_or(Ok(()), validate_logit_bias)),
+        "stop" => decoded
+            .downcast_ref::<Option<Stop>>()
+            .map(|value| value.as_ref().map_or(Ok(()), validate_stop)),
+        "safety_identifier" => decoded
+            .downcast_ref::<Option<String>>()
+            .map(|value| value.as_deref().map_or(Ok(()), validate_safety_identifier)),
+        "metadata" => decoded
+            .downcast_ref::<Option<BTreeMap<String, String>>>()
+            .map(|value| value.as_ref().map_or(Ok(()), validate_metadata)),
+        "functions" => decoded
+            .downcast_ref::<Option<Vec<FunctionDefinition>>>()
+            .map(|value| validate_functions(value.as_deref())),
+        _ => None,
+    }
+}
+
+fn validate_model(value: &str) -> Result<()> {
+    if value.trim().is_empty() {
+        return Err(Error::Validation {
+            field: "model",
+            message: "must not be empty",
+        });
+    }
+    Ok(())
+}
+
+fn validate_temperature(value: Option<f64>) -> Result<()> {
+    validate_range(value, 0.0, 2.0, "temperature", "must be between 0 and 2")
+}
+
+fn validate_n(value: Option<u32>) -> Result<()> {
+    if value.is_some_and(|n| !(1..=128).contains(&n)) {
+        return Err(Error::Validation {
+            field: "n",
+            message: "must be between 1 and 128",
+        });
+    }
+    Ok(())
+}
+
+fn validate_messages(value: &[Message]) -> Result<()> {
+    if value.is_empty() {
+        return Err(Error::Validation {
+            field: "messages",
+            message: "must not be empty",
+        });
+    }
+    Ok(())
+}
+
+fn validate_logit_bias(value: &BTreeMap<String, i32>) -> Result<()> {
+    if value.values().any(|value| !(-100..=100).contains(value)) {
+        return Err(Error::Validation {
+            field: "logit_bias",
+            message: "values must be between -100 and 100",
+        });
+    }
+    Ok(())
+}
+
+fn validate_stop(value: &Stop) -> Result<()> {
+    if let Stop::Many(sequences) = value {
+        if sequences.is_empty() || sequences.len() > 4 {
+            return Err(Error::Validation {
+                field: "stop",
+                message: "must contain between 1 and 4 sequences",
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_safety_identifier(value: &str) -> Result<()> {
+    if value.chars().count() > 128 {
+        return Err(Error::Validation {
+            field: "safety_identifier",
+            message: "must be at most 128 characters",
+        });
+    }
+    Ok(())
+}
+
+fn validate_functions(value: Option<&[FunctionDefinition]>) -> Result<()> {
+    if value.is_some_and(|functions| functions.len() > 128) {
         return Err(Error::Validation {
             field: "functions",
             message: "must contain at most 128 entries",
         });
     }
-
     Ok(())
 }
 
