@@ -171,7 +171,7 @@ pub const OUTPUT_FORMAT_GIF: &str = "gif";
 /// `output_format`: SVG.
 pub const OUTPUT_FORMAT_SVG: &str = "svg";
 
-crate::model_macro::protocol_model! {
+crate::model_macro::protocol_model_with_constraints! {
     /// `/images/generations` request body.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     pub struct GenerationRequest {
@@ -256,7 +256,16 @@ crate::model_macro::protocol_model! {
             pub extra: Map<String, Value>,
         }
     }
-    checks = validate::field_constraint;
+    constraints {
+        model => validate::constraint_model,
+        prompt => validate::constraint_prompt,
+        partial_images => validate::constraint_partial_images,
+        frame_count => validate::constraint_frame_count,
+        output_compression => validate::constraint_output_compression,
+        n => validate::constraint_n,
+        frame_duration_ms => validate::constraint_frame_duration,
+        safety_identifier => validate::constraint_safety_identifier,
+    }
     validate = validate;
 }
 

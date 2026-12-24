@@ -65,38 +65,58 @@ pub(super) fn check_constraints(request: &Request) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn field_constraint(
-    name: &str,
-    decoded: &crate::observe::model::Decoded,
-) -> Option<Result<()>> {
-    match name {
-        "model" => decoded.downcast_ref::<Option<String>>().map(validate_model),
-        "temperature" => decoded
-            .downcast_ref::<Option<f64>>()
-            .map(|value| validate_temperature(*value)),
-        "top_p" => decoded
-            .downcast_ref::<Option<f64>>()
-            .map(|value| validate_top_p(*value)),
-        "top_logprobs" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_top_logprobs(*value)),
-        "max_output_tokens" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_max_output_tokens(*value)),
-        "safety_identifier" => decoded
-            .downcast_ref::<Option<String>>()
-            .map(|value| value.as_deref().map_or(Ok(()), validate_safety_identifier)),
-        "metadata" => decoded
-            .downcast_ref::<Option<BTreeMap<String, String>>>()
-            .map(|value| value.as_ref().map_or(Ok(()), validate_metadata)),
-        "text" => decoded
-            .downcast_ref::<Option<TextConfig>>()
-            .map(|value| value.as_ref().map_or(Ok(()), validate_text)),
-        "tool_choice" => decoded
-            .downcast_ref::<Option<ToolChoice>>()
-            .map(|value| value.as_ref().map_or(Ok(()), validate_tool_choice)),
-        _ => None,
-    }
+pub(super) fn constraint_model(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_model(constraint_value(decoded, "model")?)
+}
+
+pub(super) fn constraint_temperature(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_temperature(*constraint_value(decoded, "temperature")?)
+}
+
+pub(super) fn constraint_top_p(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_top_p(*constraint_value(decoded, "top_p")?)
+}
+
+pub(super) fn constraint_top_logprobs(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_top_logprobs(*constraint_value(decoded, "top_logprobs")?)
+}
+
+pub(super) fn constraint_max_output_tokens(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_max_output_tokens(*constraint_value(decoded, "max_output_tokens")?)
+}
+
+pub(super) fn constraint_safety_identifier(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<String>>(decoded, "safety_identifier")?
+        .as_deref()
+        .map_or(Ok(()), validate_safety_identifier)
+}
+
+pub(super) fn constraint_metadata(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<BTreeMap<String, String>>>(decoded, "metadata")?
+        .as_ref()
+        .map_or(Ok(()), validate_metadata)
+}
+
+pub(super) fn constraint_text(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<TextConfig>>(decoded, "text")?
+        .as_ref()
+        .map_or(Ok(()), validate_text)
+}
+
+pub(super) fn constraint_tool_choice(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<ToolChoice>>(decoded, "tool_choice")?
+        .as_ref()
+        .map_or(Ok(()), validate_tool_choice)
+}
+
+fn constraint_value<'a, T: 'static>(
+    decoded: &'a crate::observe::model::Decoded,
+    field: &'static str,
+) -> Result<&'a T> {
+    decoded.downcast_ref().ok_or(Error::Validation {
+        field,
+        message: "field constraint received an incompatible decoded type",
+    })
 }
 
 fn validate_model(value: &Option<String>) -> Result<()> {

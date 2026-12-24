@@ -173,7 +173,7 @@ pub const CONTENT_INPUT_FILE: &str = "input_file";
 /// Content type: refusal.
 pub const CONTENT_REFUSAL: &str = "refusal";
 
-crate::model_macro::protocol_model! {
+crate::model_macro::protocol_model_with_constraints! {
     /// `/responses` request body.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     pub struct Request {
@@ -278,7 +278,17 @@ crate::model_macro::protocol_model! {
             pub extra: Map<String, Value>,
         }
     }
-    checks = validate::field_constraint;
+    constraints {
+        model => validate::constraint_model,
+        temperature => validate::constraint_temperature,
+        top_p => validate::constraint_top_p,
+        top_logprobs => validate::constraint_top_logprobs,
+        max_output_tokens => validate::constraint_max_output_tokens,
+        safety_identifier => validate::constraint_safety_identifier,
+        metadata => validate::constraint_metadata,
+        text => validate::constraint_text,
+        tool_choice => validate::constraint_tool_choice,
+    }
     validate = validate::check_constraints;
 }
 

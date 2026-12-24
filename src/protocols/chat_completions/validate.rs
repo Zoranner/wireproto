@@ -109,61 +109,90 @@ pub fn validate(request: &Request) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn field_constraint(
-    name: &str,
-    decoded: &crate::observe::model::Decoded,
-) -> Option<Result<()>> {
-    match name {
-        "model" => decoded
-            .downcast_ref::<String>()
-            .map(|value| validate_model(value)),
-        "temperature" => decoded
-            .downcast_ref::<Option<f64>>()
-            .map(|value| validate_temperature(*value)),
-        "n" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_n(*value)),
-        "top_p" => decoded
-            .downcast_ref::<Option<f64>>()
-            .map(|value| validate_range(*value, 0.0, 1.0, "top_p", "must be between 0 and 1")),
-        "presence_penalty" => decoded.downcast_ref::<Option<f64>>().map(|value| {
-            validate_range(
-                *value,
-                -2.0,
-                2.0,
-                "presence_penalty",
-                "must be between -2 and 2",
-            )
-        }),
-        "frequency_penalty" => decoded.downcast_ref::<Option<f64>>().map(|value| {
-            validate_range(
-                *value,
-                -2.0,
-                2.0,
-                "frequency_penalty",
-                "must be between -2 and 2",
-            )
-        }),
-        "messages" => decoded
-            .downcast_ref::<Vec<Message>>()
-            .map(|value| validate_messages(value)),
-        "logit_bias" => decoded
-            .downcast_ref::<Option<BTreeMap<String, i32>>>()
-            .map(|value| value.as_ref().map_or(Ok(()), validate_logit_bias)),
-        "stop" => decoded
-            .downcast_ref::<Option<Stop>>()
-            .map(|value| value.as_ref().map_or(Ok(()), validate_stop)),
-        "safety_identifier" => decoded
-            .downcast_ref::<Option<String>>()
-            .map(|value| value.as_deref().map_or(Ok(()), validate_safety_identifier)),
-        "metadata" => decoded
-            .downcast_ref::<Option<BTreeMap<String, String>>>()
-            .map(|value| value.as_ref().map_or(Ok(()), validate_metadata)),
-        "functions" => decoded
-            .downcast_ref::<Option<Vec<FunctionDefinition>>>()
-            .map(|value| validate_functions(value.as_deref())),
-        _ => None,
-    }
+pub(super) fn constraint_model(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_model(constraint_value::<String>(decoded, "model")?)
+}
+
+pub(super) fn constraint_temperature(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_temperature(*constraint_value::<Option<f64>>(decoded, "temperature")?)
+}
+
+pub(super) fn constraint_n(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_n(*constraint_value::<Option<u32>>(decoded, "n")?)
+}
+
+pub(super) fn constraint_top_p(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_range(
+        *constraint_value::<Option<f64>>(decoded, "top_p")?,
+        0.0,
+        1.0,
+        "top_p",
+        "must be between 0 and 1",
+    )
+}
+
+pub(super) fn constraint_presence_penalty(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_range(
+        *constraint_value::<Option<f64>>(decoded, "presence_penalty")?,
+        -2.0,
+        2.0,
+        "presence_penalty",
+        "must be between -2 and 2",
+    )
+}
+
+pub(super) fn constraint_frequency_penalty(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_range(
+        *constraint_value::<Option<f64>>(decoded, "frequency_penalty")?,
+        -2.0,
+        2.0,
+        "frequency_penalty",
+        "must be between -2 and 2",
+    )
+}
+
+pub(super) fn constraint_messages(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_messages(constraint_value::<Vec<Message>>(decoded, "messages")?)
+}
+
+pub(super) fn constraint_logit_bias(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<BTreeMap<String, i32>>>(decoded, "logit_bias")?
+        .as_ref()
+        .map_or(Ok(()), validate_logit_bias)
+}
+
+pub(super) fn constraint_stop(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<Stop>>(decoded, "stop")?
+        .as_ref()
+        .map_or(Ok(()), validate_stop)
+}
+
+pub(super) fn constraint_safety_identifier(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<String>>(decoded, "safety_identifier")?
+        .as_deref()
+        .map_or(Ok(()), validate_safety_identifier)
+}
+
+pub(super) fn constraint_metadata(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<BTreeMap<String, String>>>(decoded, "metadata")?
+        .as_ref()
+        .map_or(Ok(()), validate_metadata)
+}
+
+pub(super) fn constraint_functions(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_functions(
+        constraint_value::<Option<Vec<FunctionDefinition>>>(decoded, "functions")?.as_deref(),
+    )
+}
+
+fn constraint_value<'a, T: 'static>(
+    decoded: &'a crate::observe::model::Decoded,
+    field: &'static str,
+) -> Result<&'a T> {
+    decoded.downcast_ref().ok_or(Error::Validation {
+        field,
+        message: "field constraint received an incompatible decoded type",
+    })
 }
 
 fn validate_model(value: &str) -> Result<()> {

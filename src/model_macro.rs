@@ -38,6 +38,47 @@ macro_rules! protocol_model {
     };
 }
 
+macro_rules! protocol_model_with_constraints {
+    (
+        $(#[$type_meta:meta])*
+        $visibility:vis struct $name:ident {
+            $($fields:tt)*
+        }
+        constraints {
+            $($field:ident => $check:path),* $(,)?
+        }
+        validate = $validate:path;
+    ) => {
+        $crate::model_macro::protocol_model! {
+            $(#[$type_meta])*
+            $visibility struct $name {
+                $($fields)*
+            }
+            checks = $name::__wireproto_field_constraint;
+            validate = $validate;
+        }
+
+        impl $name {
+            fn __wireproto_field_constraint(
+                name: &str,
+                decoded: &$crate::observe::model::Decoded,
+            ) -> Option<$crate::error::Result<()>> {
+                let _assert_fields = |value: &$name| {
+                    $(
+                        let _ = &value.$field;
+                    )*
+                };
+                match name {
+                    $(
+                        stringify!($field) => Some($check(decoded)),
+                    )*
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
 macro_rules! __protocol_model_parse {
     (
         @parse ([$($type_meta:tt)*] $visibility:vis $name:ident [!] [$checks:path])
@@ -354,7 +395,10 @@ macro_rules! __protocol_model_field_spec {
     };
 }
 
-pub(crate) use {__protocol_model_field_spec, __protocol_model_parse, protocol_model};
+pub(crate) use {
+    __protocol_model_field_spec, __protocol_model_parse, protocol_model,
+    protocol_model_with_constraints,
+};
 
 pub(crate) fn no_field_constraint(
     _name: &str,

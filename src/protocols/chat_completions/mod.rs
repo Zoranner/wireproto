@@ -162,7 +162,7 @@ pub const RESPONSE_FORMAT_JSON_OBJECT: &str = "json_object";
 /// `response_format.type`: structured output.
 pub const RESPONSE_FORMAT_JSON_SCHEMA: &str = "json_schema";
 
-crate::model_macro::protocol_model! {
+crate::model_macro::protocol_model_with_constraints! {
     /// `/chat/completions` request body.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     pub struct Request {
@@ -205,7 +205,20 @@ crate::model_macro::protocol_model! {
         optional "web_search_options" [] { pub web_search_options: Option<WebSearchOptions>, }
         extension "extra" [] { pub extra: Map<String, Value>, }
     }
-    checks = validate::field_constraint;
+    constraints {
+        model => validate::constraint_model,
+        messages => validate::constraint_messages,
+        temperature => validate::constraint_temperature,
+        presence_penalty => validate::constraint_presence_penalty,
+        frequency_penalty => validate::constraint_frequency_penalty,
+        logit_bias => validate::constraint_logit_bias,
+        top_p => validate::constraint_top_p,
+        n => validate::constraint_n,
+        stop => validate::constraint_stop,
+        safety_identifier => validate::constraint_safety_identifier,
+        metadata => validate::constraint_metadata,
+        functions => validate::constraint_functions,
+    }
     validate = validate;
 }
 

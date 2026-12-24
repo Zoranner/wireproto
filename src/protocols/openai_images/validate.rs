@@ -145,43 +145,62 @@ pub fn validate(request: &GenerationRequest) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn field_constraint(
-    name: &str,
-    decoded: &crate::observe::model::Decoded,
-) -> Option<Result<()>> {
-    match name {
-        "model" => decoded
-            .downcast_ref::<String>()
-            .map(|value| validate_model(value)),
-        "n" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_n(*value)),
-        "prompt" => decoded
-            .downcast_ref::<String>()
-            .map(|value| validate_prompt(value)),
-        "partial_images" => decoded.downcast_ref::<Option<u32>>().map(|value| {
-            if value.is_some_and(|value| value > 3) {
-                return Err(Error::Validation {
-                    field: "partial_images",
-                    message: "must be between 0 and 3",
-                });
-            }
-            Ok(())
-        }),
-        "frame_count" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_frame_count(*value)),
-        "output_compression" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_output_compression(*value)),
-        "frame_duration_ms" => decoded
-            .downcast_ref::<Option<u32>>()
-            .map(|value| validate_frame_duration(*value)),
-        "safety_identifier" => decoded
-            .downcast_ref::<Option<String>>()
-            .map(|value| value.as_deref().map_or(Ok(()), validate_safety_identifier)),
-        _ => None,
+pub(super) fn constraint_model(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_model(constraint_value::<String>(decoded, "model")?)
+}
+
+pub(super) fn constraint_prompt(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_prompt(constraint_value::<String>(decoded, "prompt")?)
+}
+
+pub(super) fn constraint_n(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_n(*constraint_value::<Option<u32>>(decoded, "n")?)
+}
+
+pub(super) fn constraint_partial_images(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    if constraint_value::<Option<u32>>(decoded, "partial_images")?.is_some_and(|value| value > 3) {
+        return Err(Error::Validation {
+            field: "partial_images",
+            message: "must be between 0 and 3",
+        });
     }
+    Ok(())
+}
+
+pub(super) fn constraint_frame_count(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_frame_count(*constraint_value::<Option<u32>>(decoded, "frame_count")?)
+}
+
+pub(super) fn constraint_output_compression(
+    decoded: &crate::observe::model::Decoded,
+) -> Result<()> {
+    validate_output_compression(*constraint_value::<Option<u32>>(
+        decoded,
+        "output_compression",
+    )?)
+}
+
+pub(super) fn constraint_frame_duration(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    validate_frame_duration(*constraint_value::<Option<u32>>(
+        decoded,
+        "frame_duration_ms",
+    )?)
+}
+
+pub(super) fn constraint_safety_identifier(decoded: &crate::observe::model::Decoded) -> Result<()> {
+    constraint_value::<Option<String>>(decoded, "safety_identifier")?
+        .as_deref()
+        .map_or(Ok(()), validate_safety_identifier)
+}
+
+fn constraint_value<'a, T: 'static>(
+    decoded: &'a crate::observe::model::Decoded,
+    field: &'static str,
+) -> Result<&'a T> {
+    decoded.downcast_ref().ok_or(Error::Validation {
+        field,
+        message: "field constraint received an incompatible decoded type",
+    })
 }
 
 fn validate_model(value: &str) -> Result<()> {
