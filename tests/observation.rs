@@ -531,7 +531,10 @@ fn available_field_constraints_use_the_strict_validation_implementation() {
     assert!(observed.report().findings().iter().any(|finding| {
         finding.category == Category::Constraint
             && finding.expected
-                == wireproto::observe::Expected::Constraint("temperature".to_owned())
+                == wireproto::observe::Expected::Constraint(
+                    "temperature: must be between 0 and 2".to_owned(),
+                )
+            && finding.actual == Actual::ViolatesConstraint
     }));
     let request = Request::from_slice(bytes).expect("constraints follow structure");
     assert!(validate(&request).is_err());
@@ -545,7 +548,11 @@ fn chat_and_images_local_constraints_follow_their_strict_validators() {
         wireproto::protocols::chat_completions::observation::request(&captured, Limits::default());
     assert!(observed.report().findings().iter().any(|finding| {
         finding.category == Category::Constraint
-            && finding.expected == wireproto::observe::Expected::Constraint("n".to_owned())
+            && finding.expected
+                == wireproto::observe::Expected::Constraint(
+                    "n: must be between 1 and 128".to_owned(),
+                )
+            && finding.actual == Actual::ViolatesConstraint
     }));
     let chat = wireproto::protocols::chat_completions::Request::from_slice(chat).unwrap();
     assert!(wireproto::protocols::chat_completions::validate(&chat).is_err());
@@ -556,7 +563,11 @@ fn chat_and_images_local_constraints_follow_their_strict_validators() {
         wireproto::protocols::openai_images::observation::request(&captured, Limits::default());
     assert!(observed.report().findings().iter().any(|finding| {
         finding.category == Category::Constraint
-            && finding.expected == wireproto::observe::Expected::Constraint("n".to_owned())
+            && finding.expected
+                == wireproto::observe::Expected::Constraint(
+                    "n: must be between 1 and 10".to_owned(),
+                )
+            && finding.actual == Actual::ViolatesConstraint
     }));
     let images =
         wireproto::protocols::openai_images::GenerationRequest::from_slice(images).unwrap();

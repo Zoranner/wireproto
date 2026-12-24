@@ -90,6 +90,8 @@ pub enum Actual {
     Ambiguous,
     /// The value cannot be represented by the modeled field type.
     Unrepresentable,
+    /// The value decoded but failed a declared field constraint.
+    ViolatesConstraint,
 }
 
 /// One structured observation finding.

@@ -394,15 +394,21 @@ fn observe_field<M: Model>(
             }];
             match spec.decode(&bytes[node.span.start..node.span.end]) {
                 Some(Ok(decoded)) => {
-                    if M::check_field(spec.name, &decoded).is_some_and(|result| result.is_err()) {
+                    if let Some(Err(error)) = M::check_field(spec.name, &decoded) {
+                        let constraint = match error {
+                            crate::Error::Validation { field, message } => {
+                                format!("{field}: {message}")
+                            }
+                            _ => "field constraint".to_owned(),
+                        };
                         report.push(Diagnostic {
                             category: Category::Constraint,
                             position: Some(Position {
                                 path,
                                 range: node.span,
                             }),
-                            expected: Expected::Constraint(spec.name.to_owned()),
-                            actual: Actual::Unrepresentable,
+                            expected: Expected::Constraint(constraint),
+                            actual: Actual::ViolatesConstraint,
                         });
                     }
                     FieldRecord {
