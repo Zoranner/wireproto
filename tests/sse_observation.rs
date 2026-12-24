@@ -77,6 +77,7 @@ fn unterminated_tail_is_retained_but_not_complete() {
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].state(), RecordState::Incomplete);
     assert_eq!(records[0].wire(), Some(transcript.as_slice()));
+    assert_eq!(records[0].data().unwrap(), None);
 }
 
 #[test]

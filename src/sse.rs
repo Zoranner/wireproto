@@ -301,8 +301,12 @@ pub mod observation {
         /// Interprets the SSE `data` fields without requiring a protocol decoder.
         ///
         /// Multiple data lines are joined with LF. The returned text is interpreted
-        /// payload, not a wire range.
+        /// payload, not a wire range. Incomplete records have no dispatched event
+        /// data and return `None`.
         pub fn data(&self) -> crate::Result<Option<String>> {
+            if self.state != RecordState::Complete {
+                return Ok(None);
+            }
             let Some(wire) = &self.wire else {
                 return Ok(None);
             };
